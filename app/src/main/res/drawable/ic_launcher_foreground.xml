@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- My Slots launcher art: a gold-framed reel window showing three red 7s, with marquee bulbs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFB8860B" android:pathData="M28,32h52a6,6 0,0 1,6 6v32a6,6 0,0 1,-6 6h-52a6,6 0,0 1,-6 -6v-32a6,6 0,0 1,6 -6z" />
+    <path android:fillColor="#FFFFC940" android:pathData="M28,33h52a5,5 0,0 1,5 5v31a5,5 0,0 1,-5 5h-52a5,5 0,0 1,-5 -5v-31a5,5 0,0 1,5 -5z" />
+    <path android:fillColor="#FF12061F" android:pathData="M29,39h50v29h-50z" />
+    <path android:fillColor="#FFFFF7E6" android:pathData="M30.5,40.5h15v26h-15z" />
+    <path android:fillColor="#FFE0245E" android:pathData="M33.0,44.5h10v3.2l-5.4,15.8h-3.8l5,-14.8h-5.8z" />
+    <path android:fillColor="#FFFFF7E6" android:pathData="M46.5,40.5h15v26h-15z" />
+    <path android:fillColor="#FFE0245E" android:pathData="M49.0,44.5h10v3.2l-5.4,15.8h-3.8l5,-14.8h-5.8z" />
+    <path android:fillColor="#FFFFF7E6" android:pathData="M62.5,40.5h15v26h-15z" />
+    <path android:fillColor="#FFE0245E" android:pathData="M65.0,44.5h10v3.2l-5.4,15.8h-3.8l5,-14.8h-5.8z" />
+    <path android:fillColor="#FFE0245E" android:pathData="M23.5,50.5l4,3 -4,3z" />
+    <path android:fillColor="#FFE0245E" android:pathData="M84.5,50.5l-4,3 4,3z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,35.9m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,71.1m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M38,35.9m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M38,71.1m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M46,35.9m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M46,71.1m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,35.9m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,71.1m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M62,35.9m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M62,71.1m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M70,35.9m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M70,71.1m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M78,35.9m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M78,71.1m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+</vector>
