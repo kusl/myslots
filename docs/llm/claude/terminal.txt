@@ -499,4 +499,23 @@ Wrote /home/kushal/src/kotlin/myslots/docs/llm/dump.txt: 359778 bytes, ~89944 to
 real	0m0.414s
 user	0m0.183s
 sys	0m0.249s
+kushal@fedora:~/src/kotlin/myslots$ cd ~/src/kotlin/myslots/; time bash export.sh
+Wrote /home/kushal/src/kotlin/myslots/docs/llm/dump.txt: 360562 bytes, ~90140 tokens
+  git-tracked files in tree: 93
+  exported text files: 83, content files (tree only): 0, path only: 1
+  largest exported:
+       34503  LICENSE
+       16198  app/src/main/java/com/github/kusl/myslots/ui/machine/MachineScreen.kt
+       14172  app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt
+       11664  app/src/main/java/com/github/kusl/myslots/ui/machine/Cabinet.kt
+       11523  app/src/main/java/com/github/kusl/myslots/data/SpinStore.kt
+       11231  README.md
+       11053  app/src/main/java/com/github/kusl/myslots/core/ExportCodec.kt
+       10919  app/src/main/java/com/github/kusl/myslots/ui/machine/Celebration.kt
+       10609  app/src/main/java/com/github/kusl/myslots/ui/machine/ReelWindow.kt
+       10387  app/src/main/java/com/github/kusl/myslots/ui/detail/SpinDetailScreen.kt
+
+real	0m0.411s
+user	0m0.191s
+sys	0m0.238s
 kushal@fedora:~/src/kotlin/myslots$ 

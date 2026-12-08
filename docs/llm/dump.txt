@@ -1,4 +1,4 @@
-# myslots export 2026-12-08T15:12:54Z
+# myslots export 2026-12-08T15:19:21Z
 # Full text of source, config and README. Content files: file tree only. Binary files: path only.
 
 ## File Tree (git-tracked)
@@ -121,6 +121,7 @@ docs/
     claude/
       1.md
       2.md
+      3.md
       terminal.txt
     dump.txt
   tools/
@@ -1343,6 +1344,12 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// Robolectric downloads its Android jars itself while the tests run, from Maven Central unless
+// told otherwise. Point it at the same mirror so a rate-limited Central can't fail the tests.
+tasks.withType<Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
 }
 
 ==> app/proguard-rules.pro <==
@@ -8475,9 +8482,12 @@ if "%OS%"=="Windows_NT" endlocal
 :omega
 
 ==> settings.gradle.kts <==
+// Maven Central rate-limits busy CI IP ranges (HTTP 429), and GitHub's runners share those IPs.
+// Google's public mirror of Maven Central is tried first; anything it lacks falls through to Central.
 pluginManagement {
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -8487,6 +8497,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
     }
 }
