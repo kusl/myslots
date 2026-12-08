@@ -215,10 +215,13 @@ fun MachineRoute(container: AppContainer, onOpenSpin: (Spin) -> Unit) {
 fun MachineContent(ui: MachineUi, elapsedMs: () -> Double, actions: MachineActions) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
+        // Read here, in BoxWithConstraints' own scope: inside Row and Column below, Compose's scope
+        // marker hides maxHeight, so it can't be reached there without an explicit receiver.
+        val reelHeightLimit = maxHeight - 250.dp
         if (wide) {
             Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Column(Modifier.weight(1.5f).fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                    MachineCabinet(ui, elapsedMs, actions, reelHeightLimit = maxHeight - 250.dp)
+                    MachineCabinet(ui, elapsedMs, actions, reelHeightLimit = reelHeightLimit)
                 }
                 Column(
                     Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()),

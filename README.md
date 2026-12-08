@@ -208,3 +208,9 @@ See [docs/architecture.md](docs/architecture.md) for how the code is organized.
 
 Icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0). The sounds are
 synthesized by the app's own code.
+
+## License
+
+My Slots is free software under the [GNU Affero General Public License v3.0](LICENSE).
+You may use, study, change and share it; if you distribute it, or run a changed
+version for others over a network, you must offer them the full source under the same license.

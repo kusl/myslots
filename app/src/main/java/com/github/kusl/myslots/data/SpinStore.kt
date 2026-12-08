@@ -139,13 +139,17 @@ class SpinStore(context: Context, private val scope: CoroutineScope) :
         log.i { "Loaded totals for $total spins in ${(System.nanoTime() - started) / 1_000_000} ms" }
     }
 
-    override suspend fun record(spin: Spin) = withContext(writer) {
-        val inserted = insert(writableDatabase, spin.id, spin.auto)
-        if (inserted) {
-            _stats.update { it?.plus(spin) }
-            _changes.value++
-        } else {
-            log.w { "Spin ${spin.id} was already stored" }
+    // A block body, not `= withContext(...)`: the expression form would make the return type
+    // whatever the last line yields (the if/else here), not the Unit that SpinRecorder declares.
+    override suspend fun record(spin: Spin) {
+        withContext(writer) {
+            val inserted = insert(writableDatabase, spin.id, spin.auto)
+            if (inserted) {
+                _stats.update { it?.plus(spin) }
+                _changes.value++
+            } else {
+                log.w { "Spin ${spin.id} was already stored" }
+            }
         }
     }
 
