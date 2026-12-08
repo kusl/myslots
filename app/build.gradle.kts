@@ -105,3 +105,9 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+// Robolectric downloads its Android jars itself while the tests run, from Maven Central unless
+// told otherwise. Point it at the same mirror so a rate-limited Central can't fail the tests.
+tasks.withType<Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+}
