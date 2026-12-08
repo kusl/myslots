@@ -1,0 +1,464 @@
+kushal@fedora:~/src/dotnet/myblazorplayground$ cd ~/src/kotlin/myslots; git checkout -b app; unzip -o ~/Downloads/myslots.zip; git add -A && git commit -m "Build My Slots" && git push -u origin app
+Switched to a new branch 'app'
+Archive:  /home/kushal/Downloads/myslots.zip
+  inflating: .github/dependabot.yml  
+  inflating: .github/workflows/pr-check.yml  
+  inflating: .github/workflows/release.yml  
+  inflating: README.md               
+  inflating: app/build.gradle.kts    
+  inflating: app/proguard-rules.pro  
+  inflating: app/src/main/AndroidManifest.xml  
+  inflating: app/src/main/java/com/github/kusl/myslots/MainActivity.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/MySlotsApp.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/core/ExportCodec.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/core/Logging.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/core/Outcome.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/core/Reels.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/core/SlotMachine.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/core/Spin.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/core/SpinId.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/core/SpinPlan.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/data/Backup.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/data/Settings.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/data/SpinStore.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/feedback/Feedback.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/feedback/Haptics.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/feedback/SoundEngine.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/feedback/Synth.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/service/AutoSpinService.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/AppRoot.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/Format.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/ImportDialog.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/components/Components.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/detail/SpinDetailScreen.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/history/HistoryScreen.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/machine/Cabinet.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/machine/Celebration.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/machine/MachineScreen.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/machine/ReelWindow.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/stats/StatsScreen.kt  
+  inflating: app/src/main/java/com/github/kusl/myslots/ui/theme/Theme.kt  
+  inflating: app/src/main/res/drawable/ic_arrow_back.xml  
+  inflating: app/src/main/res/drawable/ic_autorenew.xml  
+  inflating: app/src/main/res/drawable/ic_bar_chart.xml  
+  inflating: app/src/main/res/drawable/ic_casino.xml  
+  inflating: app/src/main/res/drawable/ic_content_copy.xml  
+  inflating: app/src/main/res/drawable/ic_content_paste.xml  
+  inflating: app/src/main/res/drawable/ic_folder_open.xml  
+  inflating: app/src/main/res/drawable/ic_history.xml  
+  inflating: app/src/main/res/drawable/ic_launcher_foreground.xml  
+  inflating: app/src/main/res/drawable/ic_launcher_monochrome.xml  
+  inflating: app/src/main/res/drawable/ic_notification.xml  
+  inflating: app/src/main/res/drawable/ic_save.xml  
+  inflating: app/src/main/res/drawable/ic_settings.xml  
+  inflating: app/src/main/res/drawable/ic_share.xml  
+  inflating: app/src/main/res/drawable/ic_stop.xml  
+  inflating: app/src/main/res/drawable/ic_volume_off.xml  
+  inflating: app/src/main/res/drawable/ic_volume_up.xml  
+  inflating: app/src/main/res/mipmap-anydpi/ic_launcher.xml  
+  inflating: app/src/main/res/mipmap-anydpi/ic_launcher_round.xml  
+  inflating: app/src/main/res/values/colors.xml  
+  inflating: app/src/main/res/values/strings.xml  
+  inflating: app/src/main/res/values/themes.xml  
+  inflating: app/src/main/res/xml/file_paths.xml  
+  inflating: app/src/test/java/com/github/kusl/myslots/core/ExportCodecTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/core/LoggingTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/core/OutcomeTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/core/SlotMachineTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/core/SpinIdTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/core/SpinPlanTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/data/SettingsTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/data/SpinStoreTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/feedback/SynthTest.kt  
+  inflating: app/src/test/java/com/github/kusl/myslots/ui/ScreensTest.kt  
+  inflating: build.gradle.kts        
+  inflating: docs/architecture.md    
+  inflating: docs/export-format.md   
+  inflating: docs/tools/__pycache__/decode_myslots.cpython-313.pyc  
+  inflating: docs/tools/decode_myslots.py  
+  inflating: gradle.properties       
+  inflating: gradle/gradle-daemon-jvm.properties  
+  inflating: gradle/libs.versions.toml  
+  inflating: gradle/wrapper/gradle-wrapper.jar  
+  inflating: gradle/wrapper/gradle-wrapper.properties  
+  inflating: gradlew                 
+  inflating: gradlew.bat             
+  inflating: settings.gradle.kts     
+  inflating: .gitattributes          
+  inflating: .gitignore              
+  inflating: export.sh               
+[app e24800d] Build My Slots
+ 86 files changed, 7952 insertions(+), 1 deletion(-)
+ create mode 100644 .github/dependabot.yml
+ create mode 100644 .github/workflows/pr-check.yml
+ create mode 100644 .github/workflows/release.yml
+ create mode 100644 README.md
+ create mode 100644 app/build.gradle.kts
+ create mode 100644 app/proguard-rules.pro
+ create mode 100644 app/src/main/AndroidManifest.xml
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/MainActivity.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/MySlotsApp.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/ExportCodec.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/Logging.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/Outcome.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/Reels.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/SlotMachine.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/Spin.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/SpinId.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/SpinPlan.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/data/Backup.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/data/Settings.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/data/SpinStore.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/feedback/Feedback.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/feedback/Haptics.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/feedback/SoundEngine.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/feedback/Synth.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/service/AutoSpinService.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/AppRoot.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/Format.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/ImportDialog.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/components/Components.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/detail/SpinDetailScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/history/HistoryScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/machine/Cabinet.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/machine/Celebration.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/machine/MachineScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/machine/ReelWindow.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/stats/StatsScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/theme/Theme.kt
+ create mode 100644 app/src/main/res/drawable/ic_arrow_back.xml
+ create mode 100644 app/src/main/res/drawable/ic_autorenew.xml
+ create mode 100644 app/src/main/res/drawable/ic_bar_chart.xml
+ create mode 100644 app/src/main/res/drawable/ic_casino.xml
+ create mode 100644 app/src/main/res/drawable/ic_content_copy.xml
+ create mode 100644 app/src/main/res/drawable/ic_content_paste.xml
+ create mode 100644 app/src/main/res/drawable/ic_folder_open.xml
+ create mode 100644 app/src/main/res/drawable/ic_history.xml
+ create mode 100644 app/src/main/res/drawable/ic_launcher_foreground.xml
+ create mode 100644 app/src/main/res/drawable/ic_launcher_monochrome.xml
+ create mode 100644 app/src/main/res/drawable/ic_notification.xml
+ create mode 100644 app/src/main/res/drawable/ic_save.xml
+ create mode 100644 app/src/main/res/drawable/ic_settings.xml
+ create mode 100644 app/src/main/res/drawable/ic_share.xml
+ create mode 100644 app/src/main/res/drawable/ic_stop.xml
+ create mode 100644 app/src/main/res/drawable/ic_volume_off.xml
+ create mode 100644 app/src/main/res/drawable/ic_volume_up.xml
+ create mode 100644 app/src/main/res/mipmap-anydpi/ic_launcher.xml
+ create mode 100644 app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
+ create mode 100644 app/src/main/res/values/colors.xml
+ create mode 100644 app/src/main/res/values/strings.xml
+ create mode 100644 app/src/main/res/values/themes.xml
+ create mode 100644 app/src/main/res/xml/file_paths.xml
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/ExportCodecTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/LoggingTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/OutcomeTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/SlotMachineTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/SpinIdTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/SpinPlanTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/data/SettingsTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/data/SpinStoreTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/feedback/SynthTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/ui/ScreensTest.kt
+ create mode 100644 build.gradle.kts
+ create mode 100644 docs/architecture.md
+ create mode 100644 docs/export-format.md
+ create mode 100644 docs/tools/__pycache__/decode_myslots.cpython-313.pyc
+ create mode 100644 docs/tools/decode_myslots.py
+ create mode 100644 gradle.properties
+ create mode 100644 gradle/gradle-daemon-jvm.properties
+ create mode 100644 gradle/libs.versions.toml
+ create mode 100644 gradle/wrapper/gradle-wrapper.jar
+ create mode 100644 gradle/wrapper/gradle-wrapper.properties
+ create mode 100755 gradlew
+ create mode 100644 gradlew.bat
+ create mode 100644 settings.gradle.kts
+Enumerating objects: 137, done.
+Counting objects: 100% (137/137), done.
+Delta compression using up to 16 threads
+Compressing objects: 100% (120/120), done.
+Writing objects: 100% (131/131), 159.36 KiB | 19.92 MiB/s, done.
+Total 131 (delta 19), reused 0 (delta 0), pack-reused 0 (from 0)
+remote: Resolving deltas: 100% (19/19), completed with 2 local objects.
+remote: 
+remote: Create a pull request for 'app' on GitHub by visiting:
+remote:      https://github.com/kusl/myslots/pull/new/app
+remote: 
+To github.com:kusl/myslots.git
+ * [new branch]      app -> app
+branch 'app' set up to track 'origin/app'.
+kushal@fedora:~/src/kotlin/myslots$ git switch main
+Switched to branch 'main'
+Your branch is up to date with 'origin/main'.
+kushal@fedora:~/src/kotlin/myslots$ time git status; time git remote show origin; time git fetch; time git status; time git remote show origin; time git pull origin main; time git status;
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+
+real	0m0.003s
+user	0m0.000s
+sys	0m0.003s
+* remote origin
+  Fetch URL: git@github.com:kusl/myslots.git
+  Push  URL: git@github.com:kusl/myslots.git
+  HEAD branch: main
+  Remote branches:
+    app  tracked
+    main tracked
+  Local branches configured for 'git pull':
+    app  merges with remote app
+    main merges with remote main
+  Local refs configured for 'git push':
+    app  pushes to app  (up to date)
+    main pushes to main (local out of date)
+
+real	0m0.558s
+user	0m0.008s
+sys	0m0.005s
+remote: Enumerating objects: 137, done.
+remote: Counting objects: 100% (137/137), done.
+remote: Compressing objects: 100% (101/101), done.
+remote: Total 131 (delta 19), reused 130 (delta 19), pack-reused 0 (from 0)
+Receiving objects: 100% (131/131), 159.37 KiB | 3.98 MiB/s, done.
+Resolving deltas: 100% (19/19), completed with 2 local objects.
+From github.com:kusl/myslots
+   adf3978..b741884  main       -> origin/main
+
+real	0m0.570s
+user	0m0.016s
+sys	0m0.022s
+On branch main
+Your branch is behind 'origin/main' by 1 commit, and can be fast-forwarded.
+  (use "git pull" to update your local branch)
+
+nothing to commit, working tree clean
+
+real	0m0.002s
+user	0m0.000s
+sys	0m0.002s
+* remote origin
+  Fetch URL: git@github.com:kusl/myslots.git
+  Push  URL: git@github.com:kusl/myslots.git
+  HEAD branch: main
+  Remote branches:
+    app  tracked
+    main tracked
+  Local branches configured for 'git pull':
+    app  merges with remote app
+    main merges with remote main
+  Local refs configured for 'git push':
+    app  pushes to app  (up to date)
+    main pushes to main (local out of date)
+
+real	0m0.480s
+user	0m0.007s
+sys	0m0.007s
+From github.com:kusl/myslots
+ * branch            main       -> FETCH_HEAD
+Updating adf3978..b741884
+Fast-forward
+ .github/dependabot.yml                                                  |  16 ++++++
+ .github/workflows/pr-check.yml                                          |  36 +++++++++++++
+ .github/workflows/release.yml                                           | 116 +++++++++++++++++++++++++++++++++++++++++
+ README.md                                                               | 210 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/build.gradle.kts                                                    | 107 ++++++++++++++++++++++++++++++++++++++
+ app/proguard-rules.pro                                                  |   4 ++
+ app/src/main/AndroidManifest.xml                                        |  59 +++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/MainActivity.kt               |  69 +++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/MySlotsApp.kt                 | 122 +++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/core/ExportCodec.kt           | 279 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/core/Logging.kt               |  89 ++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/core/Outcome.kt               | 130 ++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/core/Reels.kt                 |  71 +++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/core/SlotMachine.kt           | 187 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/core/Spin.kt                  | 114 ++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/core/SpinId.kt                |  97 ++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/core/SpinPlan.kt              | 239 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/data/Backup.kt                | 180 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/data/Settings.kt              |  95 ++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/data/SpinStore.kt             | 287 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/feedback/Feedback.kt          |  77 +++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/feedback/Haptics.kt           | 125 ++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/feedback/SoundEngine.kt       |  68 ++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/feedback/Synth.kt             | 152 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/service/AutoSpinService.kt    | 192 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/AppRoot.kt                 | 156 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/Format.kt                  |  44 ++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/ImportDialog.kt            |  89 ++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/components/Components.kt   | 145 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/detail/SpinDetailScreen.kt | 215 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/history/HistoryScreen.kt   | 214 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/machine/Cabinet.kt         | 268 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/machine/Celebration.kt     | 252 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/machine/MachineScreen.kt   | 374 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/machine/ReelWindow.kt      | 211 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt | 292 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/stats/StatsScreen.kt       | 141 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/java/com/github/kusl/myslots/ui/theme/Theme.kt             | 101 ++++++++++++++++++++++++++++++++++++
+ app/src/main/res/drawable/ic_arrow_back.xml                             |  13 +++++
+ app/src/main/res/drawable/ic_autorenew.xml                              |  13 +++++
+ app/src/main/res/drawable/ic_bar_chart.xml                              |  13 +++++
+ app/src/main/res/drawable/ic_casino.xml                                 |  13 +++++
+ app/src/main/res/drawable/ic_content_copy.xml                           |  13 +++++
+ app/src/main/res/drawable/ic_content_paste.xml                          |  13 +++++
+ app/src/main/res/drawable/ic_folder_open.xml                            |  13 +++++
+ app/src/main/res/drawable/ic_history.xml                                |  13 +++++
+ app/src/main/res/drawable/ic_launcher_foreground.xml                    |  33 ++++++++++++
+ app/src/main/res/drawable/ic_launcher_monochrome.xml                    |  11 ++++
+ app/src/main/res/drawable/ic_notification.xml                           |   9 ++++
+ app/src/main/res/drawable/ic_save.xml                                   |  13 +++++
+ app/src/main/res/drawable/ic_settings.xml                               |  13 +++++
+ app/src/main/res/drawable/ic_share.xml                                  |  13 +++++
+ app/src/main/res/drawable/ic_stop.xml                                   |  13 +++++
+ app/src/main/res/drawable/ic_volume_off.xml                             |  13 +++++
+ app/src/main/res/drawable/ic_volume_up.xml                              |  13 +++++
+ app/src/main/res/mipmap-anydpi/ic_launcher.xml                          |   6 +++
+ app/src/main/res/mipmap-anydpi/ic_launcher_round.xml                    |   6 +++
+ app/src/main/res/values/colors.xml                                      |   5 ++
+ app/src/main/res/values/strings.xml                                     |   4 ++
+ app/src/main/res/values/themes.xml                                      |   7 +++
+ app/src/main/res/xml/file_paths.xml                                     |   4 ++
+ app/src/test/java/com/github/kusl/myslots/core/ExportCodecTest.kt       | 127 +++++++++++++++++++++++++++++++++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/core/LoggingTest.kt           |  58 +++++++++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/core/OutcomeTest.kt           | 104 +++++++++++++++++++++++++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/core/SlotMachineTest.kt       | 123 ++++++++++++++++++++++++++++++++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/core/SpinIdTest.kt            |  87 +++++++++++++++++++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/core/SpinPlanTest.kt          | 124 ++++++++++++++++++++++++++++++++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/data/SettingsTest.kt          |  38 ++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/data/SpinStoreTest.kt         | 125 ++++++++++++++++++++++++++++++++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/feedback/SynthTest.kt         |  46 +++++++++++++++++
+ app/src/test/java/com/github/kusl/myslots/ui/ScreensTest.kt             | 147 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ build.gradle.kts                                                        |   6 +++
+ docs/architecture.md                                                    | 171 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ docs/export-format.md                                                   | 125 ++++++++++++++++++++++++++++++++++++++++++++
+ docs/llm/claude/1.md                                                    | 304 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ docs/tools/__pycache__/decode_myslots.cpython-313.pyc                   | Bin 0 -> 3962 bytes
+ docs/tools/decode_myslots.py                                            |  51 ++++++++++++++++++
+ export.sh                                                               |   2 +-
+ gradle.properties                                                       |   7 +++
+ gradle/gradle-daemon-jvm.properties                                     |  12 +++++
+ gradle/libs.versions.toml                                               |  36 +++++++++++++
+ gradle/wrapper/gradle-wrapper.jar                                       | Bin 0 -> 43764 bytes
+ gradle/wrapper/gradle-wrapper.properties                                |   7 +++
+ gradlew                                                                 | 251 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ gradlew.bat                                                             |  94 +++++++++++++++++++++++++++++++++
+ settings.gradle.kts                                                     |  18 +++++++
+ 86 files changed, 7952 insertions(+), 1 deletion(-)
+ create mode 100644 .github/dependabot.yml
+ create mode 100644 .github/workflows/pr-check.yml
+ create mode 100644 .github/workflows/release.yml
+ create mode 100644 README.md
+ create mode 100644 app/build.gradle.kts
+ create mode 100644 app/proguard-rules.pro
+ create mode 100644 app/src/main/AndroidManifest.xml
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/MainActivity.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/MySlotsApp.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/ExportCodec.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/Logging.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/Outcome.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/Reels.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/SlotMachine.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/Spin.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/SpinId.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/core/SpinPlan.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/data/Backup.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/data/Settings.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/data/SpinStore.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/feedback/Feedback.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/feedback/Haptics.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/feedback/SoundEngine.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/feedback/Synth.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/service/AutoSpinService.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/AppRoot.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/Format.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/ImportDialog.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/components/Components.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/detail/SpinDetailScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/history/HistoryScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/machine/Cabinet.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/machine/Celebration.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/machine/MachineScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/machine/ReelWindow.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/stats/StatsScreen.kt
+ create mode 100644 app/src/main/java/com/github/kusl/myslots/ui/theme/Theme.kt
+ create mode 100644 app/src/main/res/drawable/ic_arrow_back.xml
+ create mode 100644 app/src/main/res/drawable/ic_autorenew.xml
+ create mode 100644 app/src/main/res/drawable/ic_bar_chart.xml
+ create mode 100644 app/src/main/res/drawable/ic_casino.xml
+ create mode 100644 app/src/main/res/drawable/ic_content_copy.xml
+ create mode 100644 app/src/main/res/drawable/ic_content_paste.xml
+ create mode 100644 app/src/main/res/drawable/ic_folder_open.xml
+ create mode 100644 app/src/main/res/drawable/ic_history.xml
+ create mode 100644 app/src/main/res/drawable/ic_launcher_foreground.xml
+ create mode 100644 app/src/main/res/drawable/ic_launcher_monochrome.xml
+ create mode 100644 app/src/main/res/drawable/ic_notification.xml
+ create mode 100644 app/src/main/res/drawable/ic_save.xml
+ create mode 100644 app/src/main/res/drawable/ic_settings.xml
+ create mode 100644 app/src/main/res/drawable/ic_share.xml
+ create mode 100644 app/src/main/res/drawable/ic_stop.xml
+ create mode 100644 app/src/main/res/drawable/ic_volume_off.xml
+ create mode 100644 app/src/main/res/drawable/ic_volume_up.xml
+ create mode 100644 app/src/main/res/mipmap-anydpi/ic_launcher.xml
+ create mode 100644 app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
+ create mode 100644 app/src/main/res/values/colors.xml
+ create mode 100644 app/src/main/res/values/strings.xml
+ create mode 100644 app/src/main/res/values/themes.xml
+ create mode 100644 app/src/main/res/xml/file_paths.xml
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/ExportCodecTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/LoggingTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/OutcomeTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/SlotMachineTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/SpinIdTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/core/SpinPlanTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/data/SettingsTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/data/SpinStoreTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/feedback/SynthTest.kt
+ create mode 100644 app/src/test/java/com/github/kusl/myslots/ui/ScreensTest.kt
+ create mode 100644 build.gradle.kts
+ create mode 100644 docs/architecture.md
+ create mode 100644 docs/export-format.md
+ create mode 100644 docs/tools/__pycache__/decode_myslots.cpython-313.pyc
+ create mode 100644 docs/tools/decode_myslots.py
+ create mode 100644 gradle.properties
+ create mode 100644 gradle/gradle-daemon-jvm.properties
+ create mode 100644 gradle/libs.versions.toml
+ create mode 100644 gradle/wrapper/gradle-wrapper.jar
+ create mode 100644 gradle/wrapper/gradle-wrapper.properties
+ create mode 100755 gradlew
+ create mode 100644 gradlew.bat
+ create mode 100644 settings.gradle.kts
+
+real	0m0.515s
+user	0m0.009s
+sys	0m0.022s
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+
+real	0m0.005s
+user	0m0.004s
+sys	0m0.001s
+kushal@fedora:~/src/kotlin/myslots$ cd ~/src/kotlin/myslots/; time bash export.sh 
+Wrote /home/kushal/src/kotlin/myslots/docs/llm/dump.txt: 324466 bytes, ~81116 tokens
+  git-tracked files in tree: 89
+  exported text files: 82, content files (tree only): 0, path only: 1
+  largest exported:
+       15957  app/src/main/java/com/github/kusl/myslots/ui/machine/MachineScreen.kt
+       14172  app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt
+       11664  app/src/main/java/com/github/kusl/myslots/ui/machine/Cabinet.kt
+       11285  app/src/main/java/com/github/kusl/myslots/data/SpinStore.kt
+       11053  app/src/main/java/com/github/kusl/myslots/core/ExportCodec.kt
+       10956  README.md
+       10919  app/src/main/java/com/github/kusl/myslots/ui/machine/Celebration.kt
+       10609  app/src/main/java/com/github/kusl/myslots/ui/machine/ReelWindow.kt
+       10387  app/src/main/java/com/github/kusl/myslots/ui/detail/SpinDetailScreen.kt
+       10344  app/src/main/java/com/github/kusl/myslots/core/SpinPlan.kt
+
+real	0m0.436s
+user	0m0.172s
+sys	0m0.265s
+kushal@fedora:~/src/kotlin/myslots$ 
