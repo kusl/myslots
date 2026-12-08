@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly PROJECT="scribblepad"
+readonly PROJECT="myslots"
 readonly CONTENT_PREFIX="content/"
 readonly SKIP_GLOBS=("docs/*")
 FULL=0
