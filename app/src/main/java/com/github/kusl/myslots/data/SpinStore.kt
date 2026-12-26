@@ -86,17 +86,34 @@ class SpinStore(context: Context, private val scope: CoroutineScope) :
                 outcome INTEGER NOT NULL,
                 tier INTEGER NOT NULL,
                 auto INTEGER NOT NULL,
+                shared INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (id_hi, id_lo)
             )
             """.trimIndent(),
         )
         db.execSQL("CREATE INDEX spins_time ON spins (at, seq)")
         db.execSQL("CREATE INDEX spins_tier ON spins (tier, at, seq)")
+        ShareStore.createTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the only schema so far. Future versions migrate here and never drop spins.
-        log.w { "No migration from $oldVersion to $newVersion" }
+        log.i { "Upgrading the spin database from version $oldVersion to $newVersion" }
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE spins ADD COLUMN shared INTEGER NOT NULL DEFAULT 0")
+            ShareStore.createTables(db)
+        }
+    }
+
+    internal suspend fun <T> read(block: (SQLiteDatabase) -> T): T = withContext(Dispatchers.IO) { block(readableDatabase) }
+
+    internal suspend fun <T> write(block: (SQLiteDatabase) -> T): T = withContext(writer) {
+        val db = writableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            block(db).also { db.setTransactionSuccessful() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     /** Loads the totals. Call once at start-up. */
@@ -283,7 +300,7 @@ class SpinStore(context: Context, private val scope: CoroutineScope) :
 
     companion object {
         const val NAME = "spins.db"
-        private const val VERSION = 1
+        private const val VERSION = 2
         private const val BATCH = 5_000
         private const val INSERT =
             "INSERT OR IGNORE INTO spins (id_hi, id_lo, at, reels, outcome, tier, auto) VALUES (?, ?, ?, ?, ?, ?, ?)"

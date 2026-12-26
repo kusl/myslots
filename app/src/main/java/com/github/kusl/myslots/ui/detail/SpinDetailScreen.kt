@@ -54,10 +54,13 @@ import com.github.kusl.myslots.ui.theme.Casino
 @Composable
 fun SpinDetailRoute(container: AppContainer, id: String, onBack: () -> Unit) {
     var spin by remember(id) { mutableStateOf<Spin?>(null) }
+    var mine by remember(id) { mutableStateOf(true) }
     var missing by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id) {
         val parsed = runCatching { SpinId.parse(id) }.getOrNull()
-        spin = parsed?.let { container.store.find(it) }
+        val own = parsed?.let { container.store.find(it) }
+        mine = own != null
+        spin = own ?: parsed?.let { container.shared.find(it) }
         missing = spin == null
     }
     Column(Modifier.fillMaxSize()) {
@@ -67,7 +70,7 @@ fun SpinDetailRoute(container: AppContainer, id: String, onBack: () -> Unit) {
         }
         val s = spin
         when {
-            s != null -> SpinDetail(s)
+            s != null -> SpinDetail(s, mine)
             missing -> Text("This spin isn't on this phone.", Modifier.padding(24.dp), color = Casino.textDim)
             else -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
@@ -76,7 +79,7 @@ fun SpinDetailRoute(container: AppContainer, id: String, onBack: () -> Unit) {
 
 /** Everything about one spin: how rare it was, why, when, and how to check it. */
 @Composable
-fun SpinDetail(spin: Spin) {
+fun SpinDetail(spin: Spin, mine: Boolean = true) {
     val outcome = spin.outcome
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -117,7 +120,7 @@ fun SpinDetail(spin: Spin) {
                 Text("DETAILS", style = MaterialTheme.typography.labelSmall, color = Casino.textDim)
                 DetailLine("When", Format.fullTime(spin.atMillis))
                 DetailLine("UTC", Format.utc(spin.atMillis))
-                DetailLine("Pressed by", if (spin.auto) "Auto spin" else "You")
+                DetailLine("Pressed by", if (mine) (if (spin.auto) "Auto spin" else "You") else (if (spin.auto) "Another player's auto spin" else "Another player"))
                 if (spin.seq > 0) DetailLine("Spin number", "#${Odds.count(spin.seq)} on this phone")
                 SpinIdLine(spin.id)
             }

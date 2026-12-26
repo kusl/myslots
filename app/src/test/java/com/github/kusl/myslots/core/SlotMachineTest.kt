@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -42,6 +43,8 @@ class SlotMachineTest {
         )
     }
 
+    private suspend fun awaitRecorded(count: Int) = withTimeout(5_000) { while (recorded.size < count) delay(5) }
+
     @After
     fun tearDown() = scope.cancel()
 
@@ -54,6 +57,7 @@ class SlotMachineTest {
         withTimeout(5_000) { m.state.first { it.spinning == null } }
         assertEquals(Reels("AAAAA"), m.state.value.showing)
         assertEquals(Outcome.FIVE_OF_A_KIND, m.state.value.last!!.outcome)
+        awaitRecorded(1)
         assertEquals(1, recorded.size)
         assertFalse(recorded.single().auto)
         assertTrue(m.press())
@@ -66,6 +70,7 @@ class SlotMachineTest {
         withTimeout(10_000) { m.state.first { it.autoRunSpins >= 5 && it.spinning == null } }
         m.setAutoSpin(false)
         withTimeout(5_000) { m.state.first { it.spinning == null } }
+        Thread.sleep(200)
         val count = recorded.size
         assertTrue(count >= 5)
         assertTrue(recorded.all { it.auto })
@@ -80,6 +85,7 @@ class SlotMachineTest {
         val m = machine(1, 2, 0) // AAAAB (four of a kind) first: a jackpot.
         m.setAutoSpin(true)
         withTimeout(5_000) { m.state.first { !it.autoSpin && it.spinning == null } }
+        awaitRecorded(1)
         assertEquals(1, recorded.size)
         assertEquals(Outcome.FOUR_OF_A_KIND, recorded.single().outcome)
     }

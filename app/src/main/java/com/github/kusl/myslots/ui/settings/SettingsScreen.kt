@@ -77,6 +77,7 @@ fun SettingsRoute(container: AppContainer) {
         Column(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SettingsCards(settings) { change -> container.settings.edit(change) }
             BackupCard(container.backup, stats?.total)
+            ShareRoute(container, settings)
             LogCard(container)
             AboutCard()
         }
@@ -124,12 +125,12 @@ fun SettingsCards(settings: Settings, edit: ((Settings) -> Settings) -> Unit) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp), color = Casino.gold, modifier = Modifier.padding(bottom = 4.dp))
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Casino.text)
@@ -234,8 +235,8 @@ private fun LogCard(container: AppContainer) {
     CasinoCard(Modifier.fillMaxWidth()) {
         SectionLabel("RECENT LOG")
         Text(
-            "My Slots has no telemetry and no internet permission. It keeps its last few hundred log lines in memory, " +
-                "so you can copy them into a bug report.",
+            "My Slots has no telemetry, and it goes online only while you share your spins. It keeps its last 2,000 log lines " +
+                "in memory, so you can copy them into a bug report.",
             style = MaterialTheme.typography.bodySmall,
             color = Casino.textDim,
         )

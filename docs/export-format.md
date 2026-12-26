@@ -1,7 +1,8 @@
 # Export format, version 1
 
 An export holds every spin on a phone as one line of text. Copying, sharing, saving and importing
-all use this format. This document describes it completely, so other tools can read and write it.
+all use this format, and [sharing with everyone](sharing.md) sends the
+[binary payload](#binary-payload) as it is. This document describes it completely, so other tools can read and write it.
 [`tools/decode_myslots.py`](tools/decode_myslots.py) is a 50-line reference reader in Python with
 no dependencies.
 

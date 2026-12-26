@@ -62,6 +62,7 @@ enum class Tab(val label: String, @DrawableRes val icon: Int) {
 fun AppRoot(container: AppContainer) {
     var tabName by rememberSaveable { mutableStateOf(Tab.PLAY.name) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var everyone by rememberSaveable { mutableStateOf(false) }
     val tab = Tab.valueOf(tabName)
     val importState by container.backup.importState.collectAsStateWithLifecycle()
 
@@ -84,7 +85,7 @@ fun AppRoot(container: AppContainer) {
                     when (tab) {
                         Tab.PLAY -> MachineRoute(container, onOpenSpin = { detailId = it.id.toString() })
                         Tab.HISTORY -> HistoryRoute(container, onOpenSpin = { detailId = it.id.toString() })
-                        Tab.STATS -> StatsRoute(container)
+                        Tab.STATS -> StatsRoute(container, everyone, onEveryone = { everyone = it }, onOpenSpin = { detailId = it.id.toString() })
                         Tab.SETTINGS -> SettingsRoute(container)
                     }
                 }

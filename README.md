@@ -3,11 +3,13 @@
 A five-reel slot machine for Android, written in Kotlin and Jetpack Compose. Press SPIN or let
 auto spin press for you, watch the reels tease and land, and feel every reel lock into place.
 Every spin is kept on your phone forever, and you can tap any winner to see exactly how rare it
-was. It's just for fun: no money, no prizes, no ads, no tracking, no internet.
+was. It's just for fun: no money, no prizes, no ads, no tracking, and nothing goes online unless you
+choose to share your spins.
 
 - Application ID: `com.github.kusl.myslots`
 - Android 8.0 (API 26) and newer; targets Android 17 (API 37)
-- No internet permission; nothing ever leaves the phone unless you export it yourself
+- Works entirely offline; nothing leaves the phone unless you export it or turn on
+  [sharing with everyone](#sharing-with-everyone)
 - Signed APKs on GitHub Releases, for [Obtainium](https://github.com/ImranR98/Obtainium)
 
 ## How to play
@@ -91,7 +93,8 @@ spins: it loads 100 at a time as you scroll.
 
 **Stats** shows totals (by you and by auto spin), wins and jackpots against the number the odds
 predict, spins since the last win and jackpot, the rarest result so far, and a bar for every
-outcome comparing how often it came up with the long-run average.
+outcome comparing how often it came up with the long-run average. Switch it from **You** to
+**Everyone** to see the same for all the spins people have shared, with the latest jackpots and wins.
 
 ## Auto spin in the background
 
@@ -136,12 +139,58 @@ you to Share or Save, which have no limit.
 The format is documented in [docs/export-format.md](docs/export-format.md), with a short Python
 script that reads an export into CSV.
 
+## Sharing with everyone
+
+Turn on **Share my spins with everyone** in Settings, or tap **Share my spins** under Stats →
+Everyone. It is off until you accept a notice that says what it means:
+
+- **What is sent:** every spin on the phone, imported ones included, and every new one while sharing
+  is on. A spin is its ID (which carries the exact time and the result) and whether auto spin pressed
+  the button. No name, account, phone ID or location.
+- **Who can read it:** anyone on the internet. The times show when you play, and spins sent together
+  can be seen to come from one player. The server and GitHub see your internet address, like any
+  website.
+- **It can't be taken back.** Turning sharing off stops sending; what was sent stays out there.
+
+In return, Stats → **Everyone** shows how all the shared spins turned out. They are kept apart from
+your own: your History, counters and exports never include anyone else's spins.
+
+**The game never waits for it.** When the server or the network is away, Settings says so in one
+quiet line and the app tries again later: after 1 minute, 5 minutes, 30 minutes, then every 2 hours,
+or sooner when you tap *Sync now* or the network comes back. Nothing is lost in the meantime.
+
+**When it syncs.** When the app opens, when the network returns, every 5 minutes while the app is on
+screen and every 15 minutes while auto spin runs in the background. Spins still unsent when you leave
+are handed to Android, which sends them once there is a network.
+
+**The server** is the generic, open source bridge of
+[my blazor playground](https://github.com/kusl/myblazorplayground). It stores bytes and knows nothing
+about slot machines. Its address changes, so the app reads the current one from the website field of
+that GitHub repository: at most once a day, once more when the known address stops answering, and when
+you tap *Find the server again*. It needs no GitHub account or token. *Choose a server* takes any other
+`https://` address that runs the same bridge; GitHub is then never asked.
+
+**Don't take the results as proof.** Every result is worked out again from its ID on your phone, so
+nobody can claim symbols that don't match the ID. But anyone can make up an ID and send it, and
+nothing can tell a drawn ID from an invented one.
+
+What it costs: about 11 to 15 bytes per spin plus a small request per sync. A phone downloads
+everything on the server once when sharing starts and again once a month. The details, and how to open
+a channel on your own server, are in [docs/sharing.md](docs/sharing.md).
+
 ## Privacy and logging
 
-My Slots has no telemetry, no analytics, no ads and no internet permission. It logs what it does
-(start-up, spins, wins, imports, errors) with levels from debug to error: to logcat, and to the
-last few hundred lines in memory. Settings → **Recent log** shows those lines and copies them, for
-a bug report. Release builds log from "info" up; debug builds include "debug" too.
+My Slots has no telemetry, no analytics and no ads. It uses the internet for one thing, sharing with
+everyone, and makes no connection at all while that is off. It logs what it does (start-up, spins,
+wins, imports, every sharing request and its answer, errors) with levels from debug to error: to
+logcat, and to the last 2,000 lines in memory. Settings → **Recent log** shows those lines and copies
+them, for a bug report. Release builds log from "info" up; debug builds include "debug" too.
+
+| Permission | Why |
+|---|---|
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Sharing with everyone, only while it is on |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` | Auto spin in the background |
+| `VIBRATE` | Haptics |
 
 Android may back up the app's data (your spins and settings) with its normal device backup, like
 any other app.
@@ -167,7 +216,7 @@ You need JDK 21 or newer (CI uses Temurin 25) and the Android SDK with platform 
 AGP download everything else.
 
 ```bash
-./gradlew testDebugUnitTest   # rules, odds, engine, export, sounds, database and screen tests
+./gradlew testDebugUnitTest   # rules, odds, engine, export, sharing, sounds, database and screen tests
 ./gradlew assembleDebug       # debug APK in app/build/outputs/apk/debug/
 ./gradlew assembleRelease     # release APK, signed with the debug key unless KEYSTORE_FILE is set
 ```
@@ -202,7 +251,8 @@ name is the UTC build time, for example `2026.12.08.1430`. Local builds are vers
 - `pr-check.yml`: on pull requests to `main`, runs the tests and a release build without publishing.
 - Dependabot proposes Gradle and GitHub Actions updates every week.
 
-See [docs/architecture.md](docs/architecture.md) for how the code is organized.
+See [docs/architecture.md](docs/architecture.md) for how the code is organized and
+[docs/sharing.md](docs/sharing.md) for what goes over the internet.
 
 ## Credits
 

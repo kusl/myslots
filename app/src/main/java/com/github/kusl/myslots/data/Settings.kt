@@ -10,12 +10,14 @@ import androidx.datastore.dataStoreFile
 import com.github.kusl.myslots.core.Logger
 import com.github.kusl.myslots.core.MachineOptions
 import com.github.kusl.myslots.core.SpinSpeed
+import com.github.kusl.myslots.share.ShareConfig
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -40,9 +42,14 @@ data class Settings(
     val keepScreenOn: Boolean = true,
     /** Whether we've already asked for notification permission for auto spin. */
     val askedForNotifications: Boolean = false,
+    val shareSpins: Boolean = false,
+    val shareServer: String = "",
 ) {
     val machineOptions: MachineOptions
         get() = MachineOptions(speed = speed, autoSpinInBackground = autoSpinInBackground, stopAutoOnJackpot = stopAutoOnJackpot)
+
+    val shareConfig: ShareConfig
+        get() = ShareConfig(on = shareSpins, server = shareServer)
 }
 
 /** Lenient on read so files from older and newer versions of the app keep loading. */
@@ -86,6 +93,8 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
 
     /** Starts with defaults for the moment before the file has been read. */
     val state: StateFlow<Settings> = store.data.stateIn(scope, SharingStarted.Eagerly, Settings())
+
+    suspend fun current(): Settings = store.data.first()
 
     fun edit(transform: (Settings) -> Settings) {
         scope.launch {

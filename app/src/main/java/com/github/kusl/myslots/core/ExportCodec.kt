@@ -22,6 +22,11 @@ class SpinTable(val msb: LongArray, val lsb: LongArray, val auto: BooleanArray) 
 
     fun spin(i: Int): Spin = Spin(id(i), auto[i])
 
+    fun chunked(spins: Int): List<SpinTable> = (0 until size step spins).map { from ->
+        val to = minOf(from + spins, size)
+        SpinTable(msb.copyOfRange(from, to), lsb.copyOfRange(from, to), auto.copyOfRange(from, to))
+    }
+
     companion object {
         val EMPTY = SpinTable(LongArray(0), LongArray(0), BooleanArray(0))
 
@@ -65,7 +70,7 @@ object ExportCodec {
 
     fun looksLikeExport(text: String): Boolean = text.trimStart().startsWith("myslots:v", ignoreCase = true)
 
-    fun encode(table: SpinTable): String {
+    fun pack(table: SpinTable): ByteArray {
         val order = sortedUniqueOrder(table)
         val n = order.size
         val raw = ByteArrayOutputStream(16 + n * 12)
@@ -90,12 +95,16 @@ object ExportCodec {
         raw.write(random.toByteArray())
         val crc = CRC32().apply { update(raw.toByteArray()) }.value
         for (shift in 24 downTo 0 step 8) raw.write(((crc ushr shift) and 0xFF).toInt())
+        return raw.toByteArray()
+    }
 
+    fun encode(table: SpinTable): String {
+        val raw = pack(table)
         val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
         val compressed = try {
-            deflater.setInput(raw.toByteArray())
+            deflater.setInput(raw)
             deflater.finish()
-            val out = ByteArrayOutputStream(raw.size())
+            val out = ByteArrayOutputStream(raw.size)
             val buffer = ByteArray(64 * 1024)
             while (!deflater.finished()) out.write(buffer, 0, deflater.deflate(buffer))
             out.toByteArray()
@@ -126,7 +135,7 @@ object ExportCodec {
         } catch (_: IllegalArgumentException) {
             throw ExportException("The export contains characters that don't belong. Copy it again, all of it.")
         }
-        return parse(inflate(compressed))
+        return unpack(inflate(compressed))
     }
 
     private fun inflate(compressed: ByteArray): ByteArray {
@@ -153,7 +162,7 @@ object ExportCodec {
         }
     }
 
-    private fun parse(raw: ByteArray): SpinTable {
+    fun unpack(raw: ByteArray): SpinTable {
         fun damaged(): Nothing = throw ExportException("The export is damaged. Copy it again, all of it.")
         if (raw.size < 3 + 1 + 4) damaged()
         if (raw[0].toInt() != MAGIC_0 || raw[1].toInt() != MAGIC_1 || raw[2].toInt() != VERSION) damaged()
@@ -176,7 +185,7 @@ object ExportCodec {
         for (k in 0 until n) {
             val delta = reader.varint() ?: damaged()
             ts = if (k == 0) delta else ts + delta
-            if (delta < 0 || ts >= (1L shl 48)) damaged()
+            if (delta < 0 || ts !in 0 until (1L shl 48)) damaged()
             times[k] = ts
         }
         val flags = BitReader(raw, reader.position, body)

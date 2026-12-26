@@ -2,6 +2,7 @@ package com.github.kusl.myslots.core
 
 import java.util.Base64
 import java.util.Random
+import java.util.zip.CRC32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,6 +115,52 @@ class ExportCodecTest {
     }
 
     @Test
+    fun `a packed payload is the same bytes for the same spins and reads back`() {
+        val table = spins(700)
+        val order = (0 until table.size).shuffled(Random(2))
+        val shuffled = SpinTable.of(order.map(table::spin))
+        assertArrayEquals(ExportCodec.pack(table), ExportCodec.pack(shuffled))
+        assertSame(table, ExportCodec.unpack(ExportCodec.pack(shuffled)))
+        assertEquals(listOf(300, 300, 100), table.chunked(300).map { it.size })
+        assertSame(table, SpinTable.of(table.chunked(300).flatMap { part -> List(part.size, part::spin) }))
+    }
+
+    @Test
+    fun `the documented example packs to the documented bytes`() {
+        val spins = listOf(
+            Spin(SpinId.parse("019afe1e-80a6-702f-b6c9-2e86a126df22"), auto = false),
+            Spin(SpinId.parse("019afe1e-8bbe-7763-8935-4e470b23771d"), auto = true),
+            Spin(SpinId.parse("019afe1e-9831-75d4-bb49-6c2c5af2eda5"), auto = false),
+        )
+        val packed = ExportCodec.pack(SpinTable.of(spins))
+        assertEquals(EXAMPLE_HEX, packed.joinToString("") { "%02x".format(it) })
+        assertEquals(EXAMPLE_ID, BridgeProtocol.idOf(packed))
+    }
+
+    @Test
+    fun `hostile payloads are refused in plain words, never with a crash`() {
+        val packed = ExportCodec.pack(spins(40))
+        val random = Random(9)
+        repeat(20_000) {
+            val bad = packed.copyOf()
+            repeat(1 + random.nextInt(4)) { bad[3 + random.nextInt(bad.size - 7)] = random.nextInt(256).toByte() }
+            val crc = CRC32().apply { update(bad, 0, bad.size - 4) }.value
+            for (k in 0 until 4) bad[bad.size - 4 + k] = (crc ushr (24 - 8 * k)).toByte()
+            try {
+                ExportCodec.unpack(bad)
+            } catch (_: ExportException) {
+            }
+        }
+        val overflow = byteArrayOf('M'.code.toByte(), 'S'.code.toByte(), 1, 2, 1) + ByteArray(8) { -1 } + byteArrayOf(0x7F) + ByteArray(20)
+        val crc = CRC32().apply { update(overflow) }.value
+        try {
+            ExportCodec.unpack(overflow + ByteArray(4) { (crc ushr (24 - 8 * it)).toByte() })
+            fail("Expected a refusal")
+        } catch (_: ExportException) {
+        }
+    }
+
+    @Test
     fun `summary statistics of an import`() {
         val table = spins(10_000)
         val stats = SpinStatsBuilder.of(ExportCodec.decode(ExportCodec.encode(table)))
@@ -123,5 +170,10 @@ class ExportCodecTest {
         for (i in 0 until table.size) incremental += table.spin(i)
         assertEquals(incremental, stats)
         assertFalse(ExportCodec.looksLikeExport("myslotsv1"))
+    }
+
+    private companion object {
+        const val EXAMPLE_HEX = "4d530103a681faf0af339816f3184002fdb24ba1a849b7c89d8c9354e470b23771d5d4ed25b0b16bcbb69464166eb9"
+        const val EXAMPLE_ID = "088a16551f9a276cef7419f0a6f2822a761dbbdf32e870106bd9ba469cef0166"
     }
 }

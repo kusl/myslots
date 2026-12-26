@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.kusl.myslots.AppContainer
 import com.github.kusl.myslots.core.Odds
 import com.github.kusl.myslots.core.Outcome
+import com.github.kusl.myslots.core.Spin
 import com.github.kusl.myslots.core.SpinStats
+import com.github.kusl.myslots.core.Symbols
 import com.github.kusl.myslots.ui.Format
 import com.github.kusl.myslots.ui.components.CasinoCard
 import com.github.kusl.myslots.ui.components.Figure
@@ -39,15 +43,29 @@ import com.github.kusl.myslots.ui.theme.Casino
 import java.util.Locale
 
 @Composable
-fun StatsRoute(container: AppContainer) {
-    val stats by container.store.stats.collectAsStateWithLifecycle()
-    StatsContent(stats)
+fun StatsRoute(container: AppContainer, everyone: Boolean, onEveryone: (Boolean) -> Unit, onOpenSpin: (Spin) -> Unit) {
+    if (everyone) {
+        EveryoneRoute(container, onOpenSpin) { WhoseStats(everyone = true, onEveryone) }
+    } else {
+        val stats by container.store.stats.collectAsStateWithLifecycle()
+        StatsContent(stats) { WhoseStats(everyone = false, onEveryone) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WhoseStats(everyone: Boolean, onEveryone: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = !everyone, onClick = { onEveryone(false) }, label = { Text("You") })
+        FilterChip(selected = everyone, onClick = { onEveryone(true) }, label = { Text("Everyone") })
+    }
 }
 
 @Composable
-fun StatsContent(stats: SpinStats?) {
+fun StatsContent(stats: SpinStats?, header: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ScreenTitle("Stats", "Everything you've spun, against what the odds predict")
+        header()
         if (stats == null) {
             Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
@@ -57,22 +75,7 @@ fun StatsContent(stats: SpinStats?) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Figure("Spins", Odds.count(stats.total), color = Casino.goldLight, note = "${Odds.count(stats.manual)} by you · ${Odds.count(stats.auto)} auto")
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Figure(
-                        "Wins",
-                        Odds.count(stats.wins),
-                        Modifier.weight(1f),
-                        color = Casino.emerald,
-                        note = "expected ${expected(stats.total * Outcome.WINNING_WAYS.toDouble() / com.github.kusl.myslots.core.Symbols.OUTCOMES)}",
-                    )
-                    Figure(
-                        "Jackpots",
-                        Odds.count(stats.jackpots),
-                        Modifier.weight(1f),
-                        color = Casino.gold,
-                        note = "expected ${expected(stats.total * Outcome.JACKPOT_WAYS.toDouble() / com.github.kusl.myslots.core.Symbols.OUTCOMES)}",
-                    )
-                }
+                WinFigures(stats)
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Figure("Since last win", Odds.count(stats.sinceWin), Modifier.weight(1f), note = "spins")
                     Figure("Since last jackpot", Odds.count(stats.sinceJackpot), Modifier.weight(1f), note = "spins")
@@ -90,18 +93,43 @@ fun StatsContent(stats: SpinStats?) {
                 }
             }
 
-            CasinoCard(Modifier.fillMaxWidth()) {
-                Text("SEEN AND EXPECTED", style = MaterialTheme.typography.labelSmall, color = Casino.textDim)
-                Text(
-                    "Each bar is how often an outcome came up compared with the long-run average for ${Odds.count(stats.total)} spins. " +
-                        "The gold tick is the average. Rare outcomes swing a lot until you've made many spins.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Casino.textDim,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                )
-                for (o in Outcome.winnersByRarity + Outcome.NOTHING) OutcomeBar(o, stats)
-            }
+            SeenAndExpected(stats)
         }
+    }
+}
+
+@Composable
+internal fun WinFigures(stats: SpinStats) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Figure(
+            "Wins",
+            Odds.count(stats.wins),
+            Modifier.weight(1f),
+            color = Casino.emerald,
+            note = "expected ${expected(stats.total * Outcome.WINNING_WAYS.toDouble() / Symbols.OUTCOMES)}",
+        )
+        Figure(
+            "Jackpots",
+            Odds.count(stats.jackpots),
+            Modifier.weight(1f),
+            color = Casino.gold,
+            note = "expected ${expected(stats.total * Outcome.JACKPOT_WAYS.toDouble() / Symbols.OUTCOMES)}",
+        )
+    }
+}
+
+@Composable
+internal fun SeenAndExpected(stats: SpinStats) {
+    CasinoCard(Modifier.fillMaxWidth()) {
+        Text("SEEN AND EXPECTED", style = MaterialTheme.typography.labelSmall, color = Casino.textDim)
+        Text(
+            "Each bar is how often an outcome came up compared with the long-run average for ${Odds.count(stats.total)} spins. " +
+                "The gold tick is the average. Rare outcomes swing a lot until there are many spins.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Casino.textDim,
+            modifier = Modifier.padding(vertical = 6.dp),
+        )
+        for (o in Outcome.winnersByRarity + Outcome.NOTHING) OutcomeBar(o, stats)
     }
 }
 

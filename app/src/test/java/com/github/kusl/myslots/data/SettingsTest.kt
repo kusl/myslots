@@ -1,6 +1,7 @@
 package com.github.kusl.myslots.data
 
 import com.github.kusl.myslots.core.SpinSpeed
+import com.github.kusl.myslots.share.ShareConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +27,13 @@ class SettingsTest {
         assertEquals(SpinSpeed.NORMAL, odd.speed)
         val round = Settings(volume = 33, speed = SpinSpeed.TURBO, haptics = false)
         assertEquals(round, StoreJson.decodeFromString(Settings.serializer(), StoreJson.encodeToString(Settings.serializer(), round)))
+    }
+
+    @Test
+    fun `sharing is off until it is turned on, also in files from before it existed`() {
+        val old = StoreJson.decodeFromString(Settings.serializer(), """{"sound":true,"volume":80,"askedForNotifications":true}""")
+        assertEquals(ShareConfig(on = false, server = ""), old.shareConfig)
+        assertEquals(ShareConfig(on = true, server = "https://slots.example"), old.copy(shareSpins = true, shareServer = "https://slots.example").shareConfig)
     }
 
     @Test

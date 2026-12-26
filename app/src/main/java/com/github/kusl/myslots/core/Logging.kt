@@ -70,7 +70,7 @@ class Logger(val tag: String) {
 }
 
 /** The last [capacity] log lines, in memory only, for Settings → Recent log. */
-class RecentLogs(private val capacity: Int = 400) : LogSink {
+class RecentLogs(private val capacity: Int = 2_000) : LogSink {
     private val lines = ArrayDeque<String>(capacity)
     private val time = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS", Locale.ROOT).withZone(ZoneId.systemDefault())
 
