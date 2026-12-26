@@ -1,4 +1,4 @@
-# myslots export 2026-12-26T17:30:07Z
+# myslots export 2026-12-26T19:27:46Z
 # Full text of source, config and README. Content files: file tree only. Binary files: path only.
 
 ## File Tree (git-tracked)
@@ -25,6 +25,8 @@ app/
                 MainActivity.kt
                 MySlotsApp.kt
                 core/
+                  Bridge.kt
+                  BridgeClient.kt
                   ExportCodec.kt
                   Logging.kt
                   Outcome.kt
@@ -33,9 +35,11 @@ app/
                   Spin.kt
                   SpinId.kt
                   SpinPlan.kt
+                  World.kt
                 data/
                   Backup.kt
                   Settings.kt
+                  ShareStore.kt
                   SpinStore.kt
                 feedback/
                   Feedback.kt
@@ -44,6 +48,13 @@ app/
                   Synth.kt
                 service/
                   AutoSpinService.kt
+                share/
+                  HttpsTransport.kt
+                  ServerFinder.kt
+                  ShareController.kt
+                  ShareJobService.kt
+                  ShareLedger.kt
+                  ShareSync.kt
                 ui/
                   AppRoot.kt
                   Format.kt
@@ -61,7 +72,9 @@ app/
                     ReelWindow.kt
                   settings/
                     SettingsScreen.kt
+                    ShareCard.kt
                   stats/
+                    EveryoneScreen.kt
                     StatsScreen.kt
                   theme/
                     Theme.kt
@@ -100,19 +113,32 @@ app/
             kusl/
               myslots/
                 core/
+                  BridgeClientTest.kt
+                  BridgeProtocolTest.kt
                   ExportCodecTest.kt
                   LoggingTest.kt
                   OutcomeTest.kt
                   SlotMachineTest.kt
                   SpinIdTest.kt
                   SpinPlanTest.kt
+                  TestSpins.kt
+                  WorldTallyTest.kt
                 data/
                   SettingsTest.kt
+                  ShareStoreTest.kt
                   SpinStoreTest.kt
                 feedback/
                   SynthTest.kt
+                share/
+                  FakeBridge.kt
+                  HttpsTransportTest.kt
+                  MemoryLedger.kt
+                  ServerFinderTest.kt
+                  ShareControllerTest.kt
+                  ShareSyncTest.kt
                 ui/
                   ScreensTest.kt
+                  ShareScreensTest.kt
 build.gradle.kts
 docs/
   architecture.md
@@ -125,6 +151,7 @@ docs/
       4.md
       terminal.txt
     dump.txt
+  sharing.md
   tools/
     __pycache__/
       decode_myslots.cpython-313.pyc
@@ -1026,11 +1053,13 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 A five-reel slot machine for Android, written in Kotlin and Jetpack Compose. Press SPIN or let
 auto spin press for you, watch the reels tease and land, and feel every reel lock into place.
 Every spin is kept on your phone forever, and you can tap any winner to see exactly how rare it
-was. It's just for fun: no money, no prizes, no ads, no tracking, no internet.
+was. It's just for fun: no money, no prizes, no ads, no tracking, and nothing goes online unless you
+choose to share your spins.
 
 - Application ID: `com.github.kusl.myslots`
 - Android 8.0 (API 26) and newer; targets Android 17 (API 37)
-- No internet permission; nothing ever leaves the phone unless you export it yourself
+- Works entirely offline; nothing leaves the phone unless you export it or turn on
+  [sharing with everyone](#sharing-with-everyone)
 - Signed APKs on GitHub Releases, for [Obtainium](https://github.com/ImranR98/Obtainium)
 
 ## How to play
@@ -1114,7 +1143,8 @@ spins: it loads 100 at a time as you scroll.
 
 **Stats** shows totals (by you and by auto spin), wins and jackpots against the number the odds
 predict, spins since the last win and jackpot, the rarest result so far, and a bar for every
-outcome comparing how often it came up with the long-run average.
+outcome comparing how often it came up with the long-run average. Switch it from **You** to
+**Everyone** to see the same for all the spins people have shared, with the latest jackpots and wins.
 
 ## Auto spin in the background
 
@@ -1159,12 +1189,58 @@ you to Share or Save, which have no limit.
 The format is documented in [docs/export-format.md](docs/export-format.md), with a short Python
 script that reads an export into CSV.
 
+## Sharing with everyone
+
+Turn on **Share my spins with everyone** in Settings, or tap **Share my spins** under Stats →
+Everyone. It is off until you accept a notice that says what it means:
+
+- **What is sent:** every spin on the phone, imported ones included, and every new one while sharing
+  is on. A spin is its ID (which carries the exact time and the result) and whether auto spin pressed
+  the button. No name, account, phone ID or location.
+- **Who can read it:** anyone on the internet. The times show when you play, and spins sent together
+  can be seen to come from one player. The server and GitHub see your internet address, like any
+  website.
+- **It can't be taken back.** Turning sharing off stops sending; what was sent stays out there.
+
+In return, Stats → **Everyone** shows how all the shared spins turned out. They are kept apart from
+your own: your History, counters and exports never include anyone else's spins.
+
+**The game never waits for it.** When the server or the network is away, Settings says so in one
+quiet line and the app tries again later: after 1 minute, 5 minutes, 30 minutes, then every 2 hours,
+or sooner when you tap *Sync now* or the network comes back. Nothing is lost in the meantime.
+
+**When it syncs.** When the app opens, when the network returns, every 5 minutes while the app is on
+screen and every 15 minutes while auto spin runs in the background. Spins still unsent when you leave
+are handed to Android, which sends them once there is a network.
+
+**The server** is the generic, open source bridge of
+[my blazor playground](https://github.com/kusl/myblazorplayground). It stores bytes and knows nothing
+about slot machines. Its address changes, so the app reads the current one from the website field of
+that GitHub repository: at most once a day, once more when the known address stops answering, and when
+you tap *Find the server again*. It needs no GitHub account or token. *Choose a server* takes any other
+`https://` address that runs the same bridge; GitHub is then never asked.
+
+**Don't take the results as proof.** Every result is worked out again from its ID on your phone, so
+nobody can claim symbols that don't match the ID. But anyone can make up an ID and send it, and
+nothing can tell a drawn ID from an invented one.
+
+What it costs: about 11 to 15 bytes per spin plus a small request per sync. A phone downloads
+everything on the server once when sharing starts and again once a month. The details, and how to open
+a channel on your own server, are in [docs/sharing.md](docs/sharing.md).
+
 ## Privacy and logging
 
-My Slots has no telemetry, no analytics, no ads and no internet permission. It logs what it does
-(start-up, spins, wins, imports, errors) with levels from debug to error: to logcat, and to the
-last few hundred lines in memory. Settings → **Recent log** shows those lines and copies them, for
-a bug report. Release builds log from "info" up; debug builds include "debug" too.
+My Slots has no telemetry, no analytics and no ads. It uses the internet for one thing, sharing with
+everyone, and makes no connection at all while that is off. It logs what it does (start-up, spins,
+wins, imports, every sharing request and its answer, errors) with levels from debug to error: to
+logcat, and to the last 2,000 lines in memory. Settings → **Recent log** shows those lines and copies
+them, for a bug report. Release builds log from "info" up; debug builds include "debug" too.
+
+| Permission | Why |
+|---|---|
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Sharing with everyone, only while it is on |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` | Auto spin in the background |
+| `VIBRATE` | Haptics |
 
 Android may back up the app's data (your spins and settings) with its normal device backup, like
 any other app.
@@ -1190,7 +1266,7 @@ You need JDK 21 or newer (CI uses Temurin 25) and the Android SDK with platform 
 AGP download everything else.
 
 ```bash
-./gradlew testDebugUnitTest   # rules, odds, engine, export, sounds, database and screen tests
+./gradlew testDebugUnitTest   # rules, odds, engine, export, sharing, sounds, database and screen tests
 ./gradlew assembleDebug       # debug APK in app/build/outputs/apk/debug/
 ./gradlew assembleRelease     # release APK, signed with the debug key unless KEYSTORE_FILE is set
 ```
@@ -1225,7 +1301,8 @@ name is the UTC build time, for example `2026.12.08.1430`. Local builds are vers
 - `pr-check.yml`: on pull requests to `main`, runs the tests and a release build without publishing.
 - Dependabot proposes Gradle and GitHub Actions updates every week.
 
-See [docs/architecture.md](docs/architecture.md) for how the code is organized.
+See [docs/architecture.md](docs/architecture.md) for how the code is organized and
+[docs/sharing.md](docs/sharing.md) for what goes over the internet.
 
 ## Credits
 
@@ -1363,7 +1440,8 @@ tasks.withType<Test>().configureEach {
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No INTERNET permission: My Slots never goes online. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Auto spin keeps going in the background through a foreground service with a Stop button. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -1405,6 +1483,11 @@ tasks.withType<Test>().configureEach {
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the player's auto spin running while the app is in the background, with a Stop button." />
         </service>
+
+        <service
+            android:name=".share.ShareJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Large exports are shared as a file from the cache folder. -->
         <provider
@@ -1495,6 +1578,9 @@ class MainActivity : ComponentActivity() {
 package com.github.kusl.myslots
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.StrictMode
 import android.os.SystemClock
 import android.util.Log
@@ -1508,23 +1594,32 @@ import com.github.kusl.myslots.core.SlotMachine
 import com.github.kusl.myslots.core.SpinIdFactory
 import com.github.kusl.myslots.data.Backup
 import com.github.kusl.myslots.data.SettingsRepository
+import com.github.kusl.myslots.data.ShareStore
 import com.github.kusl.myslots.data.SpinStore
 import com.github.kusl.myslots.feedback.Feedback
 import com.github.kusl.myslots.feedback.Haptics
 import com.github.kusl.myslots.feedback.SoundEngine
 import com.github.kusl.myslots.service.AutoSpinService
+import com.github.kusl.myslots.share.HttpsTransport
+import com.github.kusl.myslots.share.ServerFinder
+import com.github.kusl.myslots.share.ShareConfig
+import com.github.kusl.myslots.share.ShareController
+import com.github.kusl.myslots.share.ShareJobService
+import com.github.kusl.myslots.share.ShareSync
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Sends log lines to logcat as `MySlots.<tag>`. */
@@ -1561,6 +1656,22 @@ class AppContainer(app: Application, val recentLogs: RecentLogs) {
     val feedback = Feedback(SoundEngine(app, scope), Haptics(app), { settings.state.value }, scope)
     val backup = Backup(app, store, scope)
 
+    private val connectivity: ConnectivityManager? = app.getSystemService(ConnectivityManager::class.java)
+    val shared = ShareStore(store, scope)
+    private val finder = ServerFinder(shared, guarded = HttpsTransport(publicOnly = true), direct = HttpsTransport(publicOnly = false))
+    private val shareSync = ShareSync(shared)
+    val share = ShareController(
+        ledger = shared,
+        config = settings.state.map { it.shareConfig }.stateIn(scope, SharingStarted.Eagerly, ShareConfig()),
+        changes = store.changes,
+        open = finder::open,
+        sync = { shareSync.run(it) },
+        isOnline = ::isOnline,
+        scheduleJob = { ShareJobService.schedule(app) },
+        scope = scope,
+        uptime = clock,
+    )
+
     private val _visible = MutableStateFlow(false)
 
     /** Whether the app is on screen. */
@@ -1569,11 +1680,16 @@ class AppContainer(app: Application, val recentLogs: RecentLogs) {
     fun setVisible(isVisible: Boolean) {
         _visible.value = isVisible
         machine.setVisible(isVisible)
+        share.setVisible(isVisible)
     }
 
     init {
         store.start()
+        shared.start()
+        share.start()
+        watchNetwork()
         scope.launch { machine.restore(store.latest()) }
+        scope.launch { machine.state.map { it.autoSpin }.distinctUntilChanged().drop(1).collect { share.setSpinning(it) } }
         // The foreground service runs exactly while auto spin is on and allowed in the background.
         scope.launch {
             combine(
@@ -1583,6 +1699,25 @@ class AppContainer(app: Application, val recentLogs: RecentLogs) {
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { run -> if (run) AutoSpinService.start(app) else AutoSpinService.stop(app) }
+        }
+    }
+
+    private fun isOnline(): Boolean = try {
+        connectivity?.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    } catch (e: RuntimeException) {
+        log.w(e) { "Can't tell whether there is a network; assuming there is" }
+        true
+    }
+
+    private fun watchNetwork() {
+        try {
+            connectivity?.registerDefaultNetworkCallback(
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) = share.networkReturned()
+                },
+            )
+        } catch (e: RuntimeException) {
+            log.w(e) { "Can't watch the network; sharing checks every minute instead" }
         }
     }
 }
@@ -1615,6 +1750,281 @@ class MySlotsApp : Application() {
     }
 }
 
+==> app/src/main/java/com/github/kusl/myslots/core/Bridge.kt <==
+package com.github.kusl.myslots.core
+
+import java.io.IOException
+import java.net.URI
+import java.net.URISyntaxException
+import java.net.URLEncoder
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.Locale
+import kotlin.random.Random
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+enum class BridgeProblem(val calm: String) {
+    NO_ADDRESS("The server's address isn't known yet."),
+    AWAY("The server can't be reached right now."),
+    BUSY("The server asked for a pause."),
+    NOT_A_BRIDGE("There is no bridge at this address."),
+    CHANNEL_CLOSED("The server isn't taking My Slots spins at the moment."),
+    REFUSED("The server refused the request."),
+    TOO_LARGE("The server's answer was too large."),
+    FAILED("Something went wrong on this phone."),
+}
+
+class BridgeException(
+    val problem: BridgeProblem,
+    message: String,
+    val retryAfterMs: Long? = null,
+    cause: Throwable? = null,
+) : IOException(message, cause)
+
+@Serializable
+data class BridgeInfo(
+    val protocol: String,
+    val version: Int,
+    val server: String = "",
+    val limits: BridgeLimits = BridgeLimits(),
+    val channels: List<BridgeChannel> = emptyList(),
+) {
+    val spins: BridgeChannel? get() = channels.firstOrNull { it.app == BridgeProtocol.APP && it.channel == BridgeProtocol.CHANNEL }
+}
+
+@Serializable
+data class BridgeLimits(
+    val maxRequestBytes: Long = 16L * 1024 * 1024,
+    val maxPushRecords: Int = 500,
+    val maxPullRecords: Int = 500,
+)
+
+@Serializable
+data class BridgeChannel(
+    val app: String,
+    val channel: String,
+    val epoch: String,
+    val cursor: String,
+    val maxRecordBytes: Long,
+)
+
+@Serializable
+data class BridgePage(
+    val epoch: String,
+    val reset: Boolean = false,
+    val records: List<BridgeItem>,
+    val cursor: String,
+    val more: Boolean,
+)
+
+@Serializable
+data class BridgeItem(val id: String, val data: String)
+
+@Serializable
+data class BridgePush(val records: List<String>)
+
+@Serializable
+data class BridgePushAnswer(val epoch: String, val results: List<BridgePushResult>)
+
+@Serializable
+data class BridgePushResult(val id: String, val status: String)
+
+@Serializable
+private data class BridgeError(val error: String)
+
+object BridgeProtocol {
+    const val PROTOCOL = "opaque-record-bridge"
+    const val VERSION = 1
+    const val APP = "myslots"
+    const val CHANNEL = "spins"
+    const val PATH_INFO = "/bridge/v1"
+    const val PATH_RECORDS = "$PATH_INFO/$APP/$CHANNEL/records"
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun pullPath(cursor: String?, limit: Int): String =
+        "$PATH_RECORDS?limit=$limit" + if (cursor.isNullOrEmpty()) "" else "&after=" + URLEncoder.encode(cursor, "UTF-8")
+
+    fun idOf(record: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(record).joinToString("") { "%02x".format(Locale.ROOT, it) }
+
+    fun encodeData(record: ByteArray): String = Base64.getEncoder().encodeToString(record)
+
+    fun decodeData(text: String): ByteArray? {
+        if (text.length % 4 != 0) return null
+        return try {
+            Base64.getDecoder().decode(text)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    fun intactData(item: BridgeItem): ByteArray? = decodeData(item.data)?.takeIf { it.isNotEmpty() && idOf(it) == item.id }
+
+    fun parseInfo(body: ByteArray): BridgeInfo = parse(BridgeInfo.serializer(), body)
+
+    fun parsePage(body: ByteArray): BridgePage = parse(BridgePage.serializer(), body)
+
+    fun parsePushAnswer(body: ByteArray): BridgePushAnswer = parse(BridgePushAnswer.serializer(), body)
+
+    fun encodePush(records: List<ByteArray>): ByteArray =
+        json.encodeToString(BridgePush.serializer(), BridgePush(records.map(::encodeData))).encodeToByteArray()
+
+    fun errorCode(body: ByteArray): String? = try {
+        json.decodeFromString(BridgeError.serializer(), body.decodeToString()).error
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    fun homepage(body: ByteArray): String? {
+        val repository = try {
+            json.parseToJsonElement(body.decodeToString()) as? JsonObject
+        } catch (_: IllegalArgumentException) {
+            null
+        } ?: throw BridgeException(BridgeProblem.NO_ADDRESS, "GitHub's answer isn't a JSON object")
+        val field = repository["homepage"] as? JsonPrimitive ?: return null
+        return field.content.trim().takeIf { field.isString && it.isNotEmpty() }
+    }
+
+    private fun <T> parse(serializer: KSerializer<T>, body: ByteArray): T = try {
+        json.decodeFromString(serializer, body.decodeToString())
+    } catch (e: IllegalArgumentException) {
+        throw BridgeException(BridgeProblem.NOT_A_BRIDGE, "The answer isn't what a bridge sends (${body.size} bytes)", cause = e)
+    }
+}
+
+object BridgeAddress {
+    fun custom(input: String): URI {
+        val text = input.trim()
+        require(text.isNotEmpty()) { "Enter the server's address." }
+        return origin(if ("://" in text) text else "https://$text")
+    }
+
+    fun discovered(homepage: String): URI = origin(homepage.trim()).also {
+        require(it.port == -1) { "Only the standard https port is used." }
+    }
+
+    private fun origin(text: String): URI {
+        val uri = try {
+            URI(text)
+        } catch (e: URISyntaxException) {
+            throw IllegalArgumentException("That isn't a valid address.", e)
+        }
+        require("https".equals(uri.scheme, ignoreCase = true)) { "The address must start with https://." }
+        val host = uri.host
+        require(!host.isNullOrEmpty()) { "That isn't a valid address." }
+        require(uri.rawUserInfo == null) { "An address with a user name or password isn't accepted." }
+        require(uri.port == -1 || uri.port in 1..65_535) { "That port doesn't exist." }
+        return URI("https", null, host.lowercase(Locale.ROOT), if (uri.port == 443) -1 else uri.port, null, null, null)
+    }
+}
+
+object BridgeBackoff {
+    private const val MINUTE = 60_000L
+    private val STEPS = longArrayOf(MINUTE, 5 * MINUTE, 30 * MINUTE, 120 * MINUTE)
+    private const val SPREAD = 0.2
+
+    fun delayMs(failures: Int, retryAfterMs: Long?, random: Random = Random.Default): Long {
+        val step = STEPS[(failures - 1).coerceIn(STEPS.indices)]
+        return maxOf(step + (step * SPREAD * random.nextDouble()).toLong(), retryAfterMs ?: 0)
+    }
+}
+
+==> app/src/main/java/com/github/kusl/myslots/core/BridgeClient.kt <==
+package com.github.kusl.myslots.core
+
+import java.io.IOException
+import java.net.URI
+import java.util.Locale
+
+class BridgeRequest(
+    val method: String,
+    val url: URI,
+    val maxBytes: Int,
+    val accept: String = "application/json",
+    val body: ByteArray? = null,
+    val headers: Map<String, String> = emptyMap(),
+)
+
+class BridgeResponse(val status: Int, headers: Map<String, String>, val body: ByteArray) {
+    val headers: Map<String, String> = headers.mapKeys { it.key.lowercase(Locale.ROOT) }
+    val location: String? get() = headers["location"]
+}
+
+class AnswerTooLargeException(maxBytes: Int) : IOException("The answer is over $maxBytes bytes")
+
+fun interface BridgeTransport {
+    fun send(request: BridgeRequest): BridgeResponse
+}
+
+class BridgeClient(val base: URI, private val transport: BridgeTransport) {
+    private val log = Logger("BridgeClient")
+
+    fun info(): BridgeInfo {
+        val response = send("GET", BridgeProtocol.PATH_INFO, MAX_INFO_BYTES)
+        if (response.status == 404) throw BridgeException(BridgeProblem.NOT_A_BRIDGE, "$base has no bridge")
+        val info = BridgeProtocol.parseInfo(accepted(response).body)
+        if (info.protocol != BridgeProtocol.PROTOCOL || info.version != BridgeProtocol.VERSION) {
+            throw BridgeException(
+                BridgeProblem.NOT_A_BRIDGE,
+                "$base speaks ${info.protocol.take(40)} ${info.version}, not ${BridgeProtocol.PROTOCOL} ${BridgeProtocol.VERSION}",
+            )
+        }
+        return info
+    }
+
+    fun pull(cursor: String?, limit: Int): BridgePage =
+        BridgeProtocol.parsePage(accepted(send("GET", BridgeProtocol.pullPath(cursor, limit), MAX_PAGE_BYTES)).body)
+
+    fun push(records: List<ByteArray>): BridgePushAnswer =
+        BridgeProtocol.parsePushAnswer(accepted(send("POST", BridgeProtocol.PATH_RECORDS, MAX_INFO_BYTES, BridgeProtocol.encodePush(records))).body)
+
+    private fun send(method: String, path: String, maxBytes: Int, body: ByteArray? = null): BridgeResponse {
+        val started = System.nanoTime()
+        try {
+            val response = transport.send(BridgeRequest(method, URI(base.toString() + path), maxBytes, body = body))
+            log.i { "$method $path: ${response.status}, sent ${body?.size ?: 0}, got ${response.body.size} bytes in ${elapsed(started)} ms" }
+            return response
+        } catch (e: AnswerTooLargeException) {
+            throw BridgeException(BridgeProblem.TOO_LARGE, "$method $path: ${e.message}", cause = e)
+        } catch (e: IOException) {
+            throw BridgeException(BridgeProblem.AWAY, "$method $base$path failed after ${elapsed(started)} ms: ${e.message ?: e.javaClass.simpleName}", cause = e)
+        }
+    }
+
+    private fun accepted(response: BridgeResponse): BridgeResponse {
+        val status = response.status
+        if (status in 200..299) return response
+        val code = BridgeProtocol.errorCode(response.body)
+        val said = "$base answered HTTP $status${code?.let { " (${it.take(40)})" } ?: ""}"
+        val retryAfter = response.headers["retry-after"]?.trim()?.toLongOrNull()?.coerceIn(0, MAX_RETRY_AFTER_SECONDS)?.times(1_000)
+        throw when {
+            status == 429 -> BridgeException(BridgeProblem.BUSY, said, retryAfter ?: DEFAULT_RETRY_AFTER_MS)
+            status == 503 && retryAfter != null -> BridgeException(BridgeProblem.BUSY, said, retryAfter)
+            status == 413 -> BridgeException(BridgeProblem.TOO_LARGE, said)
+            status == 404 && code == UNKNOWN_CHANNEL -> BridgeException(BridgeProblem.CHANNEL_CLOSED, said)
+            status == 404 || status in 300..399 ->
+                BridgeException(BridgeProblem.NOT_A_BRIDGE, said + (response.location?.let { ", pointing to ${it.take(200)}" } ?: ""))
+            status >= 500 -> BridgeException(BridgeProblem.AWAY, said)
+            else -> BridgeException(BridgeProblem.REFUSED, said)
+        }
+    }
+
+    private fun elapsed(started: Long) = (System.nanoTime() - started) / 1_000_000
+
+    companion object {
+        const val MAX_INFO_BYTES = 512 * 1024
+        const val MAX_PAGE_BYTES = 4 * 1024 * 1024
+        private const val UNKNOWN_CHANNEL = "unknown_channel"
+        private const val MAX_RETRY_AFTER_SECONDS = 86_400L
+        private const val DEFAULT_RETRY_AFTER_MS = 60_000L
+    }
+}
+
 ==> app/src/main/java/com/github/kusl/myslots/core/ExportCodec.kt <==
 package com.github.kusl.myslots.core
 
@@ -1639,6 +2049,11 @@ class SpinTable(val msb: LongArray, val lsb: LongArray, val auto: BooleanArray) 
     fun id(i: Int): SpinId = SpinId(msb[i], lsb[i])
 
     fun spin(i: Int): Spin = Spin(id(i), auto[i])
+
+    fun chunked(spins: Int): List<SpinTable> = (0 until size step spins).map { from ->
+        val to = minOf(from + spins, size)
+        SpinTable(msb.copyOfRange(from, to), lsb.copyOfRange(from, to), auto.copyOfRange(from, to))
+    }
 
     companion object {
         val EMPTY = SpinTable(LongArray(0), LongArray(0), BooleanArray(0))
@@ -1683,7 +2098,7 @@ object ExportCodec {
 
     fun looksLikeExport(text: String): Boolean = text.trimStart().startsWith("myslots:v", ignoreCase = true)
 
-    fun encode(table: SpinTable): String {
+    fun pack(table: SpinTable): ByteArray {
         val order = sortedUniqueOrder(table)
         val n = order.size
         val raw = ByteArrayOutputStream(16 + n * 12)
@@ -1708,12 +2123,16 @@ object ExportCodec {
         raw.write(random.toByteArray())
         val crc = CRC32().apply { update(raw.toByteArray()) }.value
         for (shift in 24 downTo 0 step 8) raw.write(((crc ushr shift) and 0xFF).toInt())
+        return raw.toByteArray()
+    }
 
+    fun encode(table: SpinTable): String {
+        val raw = pack(table)
         val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
         val compressed = try {
-            deflater.setInput(raw.toByteArray())
+            deflater.setInput(raw)
             deflater.finish()
-            val out = ByteArrayOutputStream(raw.size())
+            val out = ByteArrayOutputStream(raw.size)
             val buffer = ByteArray(64 * 1024)
             while (!deflater.finished()) out.write(buffer, 0, deflater.deflate(buffer))
             out.toByteArray()
@@ -1744,7 +2163,7 @@ object ExportCodec {
         } catch (_: IllegalArgumentException) {
             throw ExportException("The export contains characters that don't belong. Copy it again, all of it.")
         }
-        return parse(inflate(compressed))
+        return unpack(inflate(compressed))
     }
 
     private fun inflate(compressed: ByteArray): ByteArray {
@@ -1771,7 +2190,7 @@ object ExportCodec {
         }
     }
 
-    private fun parse(raw: ByteArray): SpinTable {
+    fun unpack(raw: ByteArray): SpinTable {
         fun damaged(): Nothing = throw ExportException("The export is damaged. Copy it again, all of it.")
         if (raw.size < 3 + 1 + 4) damaged()
         if (raw[0].toInt() != MAGIC_0 || raw[1].toInt() != MAGIC_1 || raw[2].toInt() != VERSION) damaged()
@@ -1794,7 +2213,7 @@ object ExportCodec {
         for (k in 0 until n) {
             val delta = reader.varint() ?: damaged()
             ts = if (k == 0) delta else ts + delta
-            if (delta < 0 || ts >= (1L shl 48)) damaged()
+            if (delta < 0 || ts !in 0 until (1L shl 48)) damaged()
             times[k] = ts
         }
         val flags = BitReader(raw, reader.position, body)
@@ -1969,7 +2388,7 @@ class Logger(val tag: String) {
 }
 
 /** The last [capacity] log lines, in memory only, for Settings → Recent log. */
-class RecentLogs(private val capacity: Int = 400) : LogSink {
+class RecentLogs(private val capacity: Int = 2_000) : LogSink {
     private val lines = ArrayDeque<String>(capacity)
     private val time = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS", Locale.ROOT).withZone(ZoneId.systemDefault())
 
@@ -2837,6 +3256,53 @@ class CueTracker(private val plan: SpinPlan, joinedAtMs: Double = 0.0, private v
     }
 }
 
+==> app/src/main/java/com/github/kusl/myslots/core/World.kt <==
+package com.github.kusl.myslots.core
+
+data class SharedSpin(val spin: Spin, val mine: Boolean)
+
+data class World(val stats: SpinStats, val jackpots: List<SharedSpin> = emptyList(), val wins: List<SharedSpin> = emptyList())
+
+class WorldTally(private val latestMs: Long, private val keep: Int) {
+    private val counts = LongArray(Outcome.entries.size * 2)
+    private val best = Tier.entries.filter { it != Tier.NONE }.associateWith { ArrayList<Spin>() }
+
+    var added = 0
+        private set
+    var ignored = 0
+        private set
+
+    fun add(table: SpinTable) {
+        for (i in 0 until table.size) {
+            val spin = table.spin(i)
+            if (spin.atMillis > latestMs) {
+                ignored++
+                continue
+            }
+            added++
+            counts[spin.outcome.ordinal * 2 + if (spin.auto) 1 else 0]++
+            val list = best[spin.outcome.tier] ?: continue
+            list += spin
+            if (list.size >= keep * 4) trim(list)
+        }
+    }
+
+    fun wins(): List<Spin> = best.values.flatMap { it.also(::trim) }
+
+    fun forEachCount(action: (outcome: Outcome, auto: Boolean, spins: Long) -> Unit) {
+        for (outcome in Outcome.entries) for (auto in 0..1) {
+            val n = counts[outcome.ordinal * 2 + auto]
+            if (n > 0) action(outcome, auto == 1, n)
+        }
+    }
+
+    private fun trim(list: ArrayList<Spin>) {
+        if (list.size <= keep) return
+        list.sortByDescending { it.id }
+        list.subList(keep, list.size).clear()
+    }
+}
+
 ==> app/src/main/java/com/github/kusl/myslots/data/Backup.kt <==
 package com.github.kusl.myslots.data
 
@@ -3032,12 +3498,14 @@ import androidx.datastore.dataStoreFile
 import com.github.kusl.myslots.core.Logger
 import com.github.kusl.myslots.core.MachineOptions
 import com.github.kusl.myslots.core.SpinSpeed
+import com.github.kusl.myslots.share.ShareConfig
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -3062,9 +3530,14 @@ data class Settings(
     val keepScreenOn: Boolean = true,
     /** Whether we've already asked for notification permission for auto spin. */
     val askedForNotifications: Boolean = false,
+    val shareSpins: Boolean = false,
+    val shareServer: String = "",
 ) {
     val machineOptions: MachineOptions
         get() = MachineOptions(speed = speed, autoSpinInBackground = autoSpinInBackground, stopAutoOnJackpot = stopAutoOnJackpot)
+
+    val shareConfig: ShareConfig
+        get() = ShareConfig(on = shareSpins, server = shareServer)
 }
 
 /** Lenient on read so files from older and newer versions of the app keep loading. */
@@ -3109,9 +3582,221 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
     /** Starts with defaults for the moment before the file has been read. */
     val state: StateFlow<Settings> = store.data.stateIn(scope, SharingStarted.Eagerly, Settings())
 
+    suspend fun current(): Settings = store.data.first()
+
     fun edit(transform: (Settings) -> Settings) {
         scope.launch {
             store.updateData { old -> transform(old).also { if (it != old) log.d { "Settings changed: $it" } } }
+        }
+    }
+}
+
+==> app/src/main/java/com/github/kusl/myslots/data/ShareStore.kt <==
+package com.github.kusl.myslots.data
+
+import android.database.sqlite.SQLiteDatabase
+import com.github.kusl.myslots.core.Logger
+import com.github.kusl.myslots.core.Outcome
+import com.github.kusl.myslots.core.SharedSpin
+import com.github.kusl.myslots.core.Spin
+import com.github.kusl.myslots.core.SpinId
+import com.github.kusl.myslots.core.SpinStats
+import com.github.kusl.myslots.core.SpinTable
+import com.github.kusl.myslots.core.Tier
+import com.github.kusl.myslots.core.World
+import com.github.kusl.myslots.share.Restart
+import com.github.kusl.myslots.share.ShareLedger
+import com.github.kusl.myslots.share.ShareMark
+import com.github.kusl.myslots.share.ShareSync
+import com.github.kusl.myslots.share.SharedPage
+import com.github.kusl.myslots.share.UnsentSpins
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class ShareStore(private val store: SpinStore, private val scope: CoroutineScope) : ShareLedger {
+    private val log = Logger("ShareStore")
+    private val _world = MutableStateFlow<World?>(null)
+
+    val world: StateFlow<World?> = _world.asStateFlow()
+
+    fun start() {
+        scope.launch { _world.value = store.read(::loadWorld) }
+    }
+
+    override suspend fun get(name: String): String? = store.read { db -> get(db, name) }
+
+    override suspend fun put(vararg values: Pair<String, String?>) = store.write { db -> values.forEach { (name, value) -> put(db, name, value) } }
+
+    override suspend fun mark(): ShareMark? = store.read { db ->
+        val epoch = get(db, EPOCH) ?: return@read null
+        ShareMark(epoch, get(db, CURSOR).orEmpty(), get(db, STARTED_AT)?.toLongOrNull() ?: 0)
+    }
+
+    override suspend fun store(page: SharedPage) {
+        store.write { db ->
+            if (page.restart == Restart.EVERYTHING) db.execSQL("UPDATE spins SET shared = 0 WHERE shared <> 0")
+            if (page.restart != Restart.NONE) {
+                db.execSQL("DELETE FROM world_totals")
+                db.execSQL("DELETE FROM world_wins")
+            }
+            page.batches.forEach { markMine(db, it) }
+            addTotals(db, page)
+            addWins(db, page)
+            put(db, EPOCH, page.mark.epoch)
+            put(db, CURSOR, page.mark.cursor)
+            put(db, STARTED_AT, page.mark.startedAtMs.toString())
+        }
+        _world.value = store.read(::loadWorld)
+    }
+
+    override suspend fun unsent(limit: Int): UnsentSpins = store.read { db ->
+        db.rawQuery("SELECT seq, id_hi, id_lo, auto FROM spins WHERE shared = 0 ORDER BY at, seq LIMIT $limit", null).use { c ->
+            val n = c.count
+            val seqs = LongArray(n)
+            val msb = LongArray(n)
+            val lsb = LongArray(n)
+            val auto = BooleanArray(n)
+            var i = 0
+            while (c.moveToNext()) {
+                seqs[i] = c.getLong(0)
+                msb[i] = c.getLong(1)
+                lsb[i] = c.getLong(2)
+                auto[i] = c.getInt(3) == 1
+                i++
+            }
+            UnsentSpins(seqs, SpinTable(msb, lsb, auto))
+        }
+    }
+
+    override suspend fun unsentCount(): Long = store.read { db ->
+        db.rawQuery("SELECT COUNT(*) FROM spins WHERE shared = 0", null).use { if (it.moveToFirst()) it.getLong(0) else 0 }
+    }
+
+    override suspend fun markSent(spins: UnsentSpins) = store.write { db ->
+        db.compileStatement("UPDATE spins SET shared = 1 WHERE seq = ?").use {
+            for (seq in spins.seqs) {
+                it.bindLong(1, seq)
+                it.executeUpdateDelete()
+            }
+        }
+    }
+
+    suspend fun find(id: SpinId): Spin? = store.read { db ->
+        db.rawQuery("SELECT auto FROM world_wins WHERE id_hi = ${id.msb} AND id_lo = ${id.lsb}", null).use {
+            if (it.moveToFirst()) Spin(id, auto = it.getInt(0) == 1) else null
+        }
+    }
+
+    private fun markMine(db: SQLiteDatabase, batch: SpinTable) {
+        val first = batch.id(0).timestampMillis
+        val last = batch.id(batch.size - 1).timestampMillis
+        val any = db.rawQuery("SELECT 1 FROM spins WHERE shared = 0 AND at BETWEEN $first AND $last LIMIT 1", null).use { it.moveToFirst() }
+        if (!any) return
+        db.compileStatement("UPDATE spins SET shared = 1 WHERE id_hi = ? AND id_lo = ? AND shared = 0").use {
+            var marked = 0
+            for (i in 0 until batch.size) {
+                it.bindLong(1, batch.msb[i])
+                it.bindLong(2, batch.lsb[i])
+                marked += it.executeUpdateDelete()
+            }
+            if (marked > 0) log.i { "The server already had $marked of this phone's spins" }
+        }
+    }
+
+    private fun addTotals(db: SQLiteDatabase, page: SharedPage) {
+        db.compileStatement("INSERT OR IGNORE INTO world_totals (outcome, auto, spins) VALUES (?, ?, 0)").use { insert ->
+            db.compileStatement("UPDATE world_totals SET spins = spins + ? WHERE outcome = ? AND auto = ?").use { add ->
+                page.tally.forEachCount { outcome, auto, spins ->
+                    insert.bindLong(1, outcome.code.toLong())
+                    insert.bindLong(2, if (auto) 1 else 0)
+                    insert.executeInsert()
+                    add.bindLong(1, spins)
+                    add.bindLong(2, outcome.code.toLong())
+                    add.bindLong(3, if (auto) 1 else 0)
+                    add.executeUpdateDelete()
+                }
+            }
+        }
+    }
+
+    private fun addWins(db: SQLiteDatabase, page: SharedPage) {
+        val wins = page.tally.wins()
+        if (wins.isEmpty()) return
+        db.compileStatement("INSERT OR IGNORE INTO world_wins (id_hi, id_lo, at, tier, auto) VALUES (?, ?, ?, ?, ?)").use {
+            for (spin in wins) {
+                it.bindLong(1, spin.id.msb)
+                it.bindLong(2, spin.id.lsb)
+                it.bindLong(3, spin.atMillis)
+                it.bindLong(4, spin.outcome.tier.ordinal.toLong())
+                it.bindLong(5, if (spin.auto) 1 else 0)
+                it.executeInsert()
+            }
+        }
+        for (tier in listOf(Tier.WIN.ordinal, Tier.JACKPOT.ordinal)) {
+            db.execSQL(
+                "DELETE FROM world_wins WHERE tier = $tier AND at < " +
+                    "(SELECT at FROM world_wins WHERE tier = $tier ORDER BY at DESC LIMIT 1 OFFSET ${ShareSync.KEEP_WINS - 1})",
+            )
+        }
+    }
+
+    private fun loadWorld(db: SQLiteDatabase): World {
+        val counts = HashMap<Outcome, Long>()
+        var auto = 0L
+        db.rawQuery("SELECT outcome, auto, spins FROM world_totals", null).use { c ->
+            while (c.moveToNext()) {
+                val outcome = Outcome.fromCode(c.getInt(0))
+                counts[outcome] = (counts[outcome] ?: 0) + c.getLong(2)
+                if (c.getInt(1) == 1) auto += c.getLong(2)
+            }
+        }
+        return World(SpinStats(total = counts.values.sum(), auto = auto, byOutcome = counts), latest(db, Tier.JACKPOT), latest(db, Tier.WIN))
+    }
+
+    private fun latest(db: SQLiteDatabase, tier: Tier): List<SharedSpin> = db.rawQuery(
+        "SELECT id_hi, id_lo, auto, EXISTS (SELECT 1 FROM spins AS s WHERE s.id_hi = w.id_hi AND s.id_lo = w.id_lo) " +
+            "FROM world_wins AS w WHERE tier = ${tier.ordinal} ORDER BY at DESC, id_lo LIMIT $SHOWN",
+        null,
+    ).use { c ->
+        buildList { while (c.moveToNext()) add(SharedSpin(Spin(SpinId(c.getLong(0), c.getLong(1)), auto = c.getInt(2) == 1), mine = c.getInt(3) == 1)) }
+    }
+
+    private fun get(db: SQLiteDatabase, name: String): String? =
+        db.rawQuery("SELECT value FROM share_state WHERE name = ?", arrayOf(name)).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    private fun put(db: SQLiteDatabase, name: String, value: String?) {
+        if (value == null) {
+            db.compileStatement("DELETE FROM share_state WHERE name = ?").use {
+                it.bindString(1, name)
+                it.executeUpdateDelete()
+            }
+        } else {
+            db.compileStatement("INSERT OR REPLACE INTO share_state (name, value) VALUES (?, ?)").use {
+                it.bindString(1, name)
+                it.bindString(2, value)
+                it.executeInsert()
+            }
+        }
+    }
+
+    companion object {
+        const val SHOWN = 20
+        private const val EPOCH = "epoch"
+        private const val CURSOR = "cursor"
+        private const val STARTED_AT = "started_at_ms"
+
+        fun createTables(db: SQLiteDatabase) {
+            db.execSQL("CREATE INDEX spins_unshared ON spins (at, seq) WHERE shared = 0")
+            db.execSQL("CREATE TABLE share_state (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE world_totals (outcome INTEGER NOT NULL, auto INTEGER NOT NULL, spins INTEGER NOT NULL, PRIMARY KEY (outcome, auto))")
+            db.execSQL(
+                "CREATE TABLE world_wins (id_hi INTEGER NOT NULL, id_lo INTEGER NOT NULL, at INTEGER NOT NULL, " +
+                    "tier INTEGER NOT NULL, auto INTEGER NOT NULL, PRIMARY KEY (id_hi, id_lo))",
+            )
+            db.execSQL("CREATE INDEX world_wins_time ON world_wins (tier, at)")
         }
     }
 }
@@ -3205,17 +3890,34 @@ class SpinStore(context: Context, private val scope: CoroutineScope) :
                 outcome INTEGER NOT NULL,
                 tier INTEGER NOT NULL,
                 auto INTEGER NOT NULL,
+                shared INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (id_hi, id_lo)
             )
             """.trimIndent(),
         )
         db.execSQL("CREATE INDEX spins_time ON spins (at, seq)")
         db.execSQL("CREATE INDEX spins_tier ON spins (tier, at, seq)")
+        ShareStore.createTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the only schema so far. Future versions migrate here and never drop spins.
-        log.w { "No migration from $oldVersion to $newVersion" }
+        log.i { "Upgrading the spin database from version $oldVersion to $newVersion" }
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE spins ADD COLUMN shared INTEGER NOT NULL DEFAULT 0")
+            ShareStore.createTables(db)
+        }
+    }
+
+    internal suspend fun <T> read(block: (SQLiteDatabase) -> T): T = withContext(Dispatchers.IO) { block(readableDatabase) }
+
+    internal suspend fun <T> write(block: (SQLiteDatabase) -> T): T = withContext(writer) {
+        val db = writableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            block(db).also { db.setTransactionSuccessful() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     /** Loads the totals. Call once at start-up. */
@@ -3402,7 +4104,7 @@ class SpinStore(context: Context, private val scope: CoroutineScope) :
 
     companion object {
         const val NAME = "spins.db"
-        private const val VERSION = 1
+        private const val VERSION = 2
         private const val BATCH = 5_000
         private const val INSERT =
             "INSERT OR IGNORE INTO spins (id_hi, id_lo, at, reels, outcome, tier, auto) VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -4033,6 +4735,780 @@ class AutoSpinService : Service() {
     }
 }
 
+==> app/src/main/java/com/github/kusl/myslots/share/HttpsTransport.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.AnswerTooLargeException
+import com.github.kusl.myslots.core.BridgeRequest
+import com.github.kusl.myslots.core.BridgeResponse
+import com.github.kusl.myslots.core.BridgeTransport
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.net.URI
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLSocketFactory
+
+class HttpsTransport(
+    private val publicOnly: Boolean,
+    private val connectTimeoutMs: Int = 10_000,
+    private val readTimeoutMs: Int = 60_000,
+    private val answerTimeoutMs: Long = 180_000,
+    private val connect: ((URI) -> HttpURLConnection)? = null,
+) : BridgeTransport {
+    private val guarded by lazy { PublicOnlySockets(HttpsURLConnection.getDefaultSSLSocketFactory()) }
+
+    override fun send(request: BridgeRequest): BridgeResponse {
+        val connection = (connect ?: ::open)(request.url)
+        var finished = false
+        try {
+            connection.instanceFollowRedirects = false
+            connection.requestMethod = request.method
+            connection.connectTimeout = connectTimeoutMs
+            connection.readTimeout = readTimeoutMs
+            connection.useCaches = false
+            connection.setRequestProperty("Accept", request.accept)
+            connection.setRequestProperty("User-Agent", USER_AGENT)
+            for ((name, value) in request.headers) connection.setRequestProperty(name, value)
+            request.body?.let { body ->
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body) }
+            }
+            val status = connection.responseCode
+            val headers = connection.headerFields.orEmpty().entries
+                .mapNotNull { (name, values) -> name?.let { it to values?.lastOrNull().orEmpty() } }.toMap()
+            val stream: InputStream? = if (status < 400) connection.inputStream else connection.errorStream
+            val body = stream?.use { if (status in 200..299) read(it, request.maxBytes, reject = true) else read(it, MAX_ERROR_BYTES, reject = false) }
+            finished = true
+            return BridgeResponse(status, headers, body ?: ByteArray(0))
+        } catch (e: RuntimeException) {
+            throw IOException("The connection failed: ${e.message ?: e.javaClass.simpleName}", e)
+        } finally {
+            if (!finished) connection.disconnect()
+        }
+    }
+
+    private fun open(url: URI): HttpURLConnection {
+        val connection = (if (publicOnly) url.toURL().openConnection(Proxy.NO_PROXY) else url.toURL().openConnection()) as? HttpsURLConnection
+            ?: throw IOException("Only https:// is used")
+        if (publicOnly) connection.sslSocketFactory = guarded
+        return connection
+    }
+
+    private fun read(input: InputStream, maxBytes: Int, reject: Boolean): ByteArray {
+        val deadline = System.nanoTime() + answerTimeoutMs * 1_000_000
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return out.toByteArray()
+            out.write(buffer, 0, n)
+            if (out.size() > maxBytes) {
+                if (reject) throw AnswerTooLargeException(maxBytes)
+                return out.toByteArray().copyOf(maxBytes)
+            }
+            if (System.nanoTime() > deadline) throw SocketTimeoutException("The answer took too long")
+        }
+    }
+
+    private companion object {
+        const val USER_AGENT = "MySlots (+https://github.com/kusl/myslots)"
+        const val MAX_ERROR_BYTES = 16 * 1024
+    }
+}
+
+object PublicAddresses {
+    fun allows(address: InetAddress): Boolean {
+        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress || address.isMulticastAddress) {
+            return false
+        }
+        val bytes = address.address
+        val first = bytes[0].toInt() and 0xFF
+        val second = bytes[1].toInt() and 0xFF
+        return if (bytes.size == 4) {
+            first != 0 && first < 240 && !(first == 100 && second in 64..127)
+        } else {
+            first and 0xFE != 0xFC
+        }
+    }
+}
+
+class PublicOnlySockets(private val delegate: SSLSocketFactory) : SSLSocketFactory() {
+    override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+
+    override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+
+    override fun createSocket(socket: Socket, host: String?, port: Int, autoClose: Boolean): Socket {
+        check(socket.inetAddress, socket)
+        return delegate.createSocket(socket, host, port, autoClose)
+    }
+
+    override fun createSocket(host: String?, port: Int): Socket = delegate.createSocket(host, port).also { check(it.inetAddress, it) }
+
+    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
+        delegate.createSocket(host, port, localHost, localPort).also { check(it.inetAddress, it) }
+
+    override fun createSocket(address: InetAddress, port: Int): Socket {
+        check(address, null)
+        return delegate.createSocket(address, port)
+    }
+
+    override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress?, localPort: Int): Socket {
+        check(address, null)
+        return delegate.createSocket(address, port, localAddress, localPort)
+    }
+
+    private fun check(address: InetAddress?, socket: Socket?) {
+        if (address != null && PublicAddresses.allows(address)) return
+        socket?.close()
+        throw IOException("Refused to talk to a private address (${address?.hostAddress})")
+    }
+}
+
+==> app/src/main/java/com/github/kusl/myslots/share/ServerFinder.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.BridgeAddress
+import com.github.kusl.myslots.core.BridgeClient
+import com.github.kusl.myslots.core.BridgeException
+import com.github.kusl.myslots.core.BridgeInfo
+import com.github.kusl.myslots.core.BridgeProblem
+import com.github.kusl.myslots.core.BridgeProtocol
+import com.github.kusl.myslots.core.BridgeRequest
+import com.github.kusl.myslots.core.BridgeResponse
+import com.github.kusl.myslots.core.BridgeTransport
+import com.github.kusl.myslots.core.Logger
+import java.io.IOException
+import java.net.URI
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
+
+class Server(val client: BridgeClient, val info: BridgeInfo) {
+    val address: String get() = client.base.toString()
+}
+
+class ServerFinder(
+    private val ledger: ShareLedger,
+    private val guarded: BridgeTransport,
+    private val direct: BridgeTransport,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val log = Logger("ServerFinder")
+
+    suspend fun open(custom: String, lookAgain: Boolean): Server {
+        if (custom.isNotBlank()) {
+            val base = try {
+                BridgeAddress.custom(custom)
+            } catch (e: IllegalArgumentException) {
+                throw BridgeException(BridgeProblem.NO_ADDRESS, "The chosen address can't be used: ${e.message}", cause = e)
+            }
+            return connect(base, direct)
+        }
+        val known = ledger.get(ShareLedger.ADDRESS)
+        var asked = false
+
+        suspend fun lookOnce(gapMs: Long): Boolean {
+            if (asked || !isDue(gapMs)) return false
+            asked = true
+            return look()
+        }
+
+        val looked = lookOnce(if (lookAgain) ASKED_GAP_MS else if (known == null) RETRY_GAP_MS else DAILY_GAP_MS)
+        val found = ledger.get(ShareLedger.FOUND)
+        val tried = HashSet<String>()
+        var failure: BridgeException? = null
+
+        suspend fun attempt(address: String?): Server? {
+            if (address == null || !tried.add(address)) return null
+            return try {
+                connect(URI(address), guarded).also {
+                    if (address != known) {
+                        ledger.put(ShareLedger.ADDRESS to address)
+                        log.i { "The server is now at $address (was ${known ?: "unknown"})" }
+                    }
+                }
+            } catch (e: BridgeException) {
+                currentCoroutineContext().ensureActive()
+                if (e.problem == BridgeProblem.BUSY) throw e
+                log.w { "No bridge at $address: ${e.message}" }
+                failure = failure ?: e
+                null
+            }
+        }
+
+        for (address in if (looked) listOf(found, known) else listOf(known, found)) attempt(address)?.let { return it }
+        if (lookOnce(RETRY_GAP_MS)) attempt(ledger.get(ShareLedger.FOUND))?.let { return it }
+        throw failure ?: BridgeException(BridgeProblem.NO_ADDRESS, "No address is known and GitHub names none")
+    }
+
+    private suspend fun connect(base: URI, transport: BridgeTransport): Server {
+        val client = BridgeClient(base, transport)
+        return Server(client, runInterruptible(Dispatchers.IO) { client.info() })
+    }
+
+    private suspend fun isDue(gapMs: Long): Boolean {
+        val lookedAt = ledger.get(ShareLedger.LOOKED_AT)?.toLongOrNull() ?: return true
+        return clock() - lookedAt !in 0 until gapMs
+    }
+
+    private suspend fun look(): Boolean {
+        val found = ledger.get(ShareLedger.FOUND)
+        val etag = ledger.get(ShareLedger.ETAG)
+        val response = try {
+            runInterruptible(Dispatchers.IO) { askGitHub(etag) }
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            log.w(e) { "Asking GitHub for the server's address failed" }
+            return false
+        }
+        val now = clock().toString()
+        if (response.status == 200) {
+            val homepage = try {
+                BridgeProtocol.homepage(response.body)
+            } catch (e: BridgeException) {
+                log.w { "GitHub's answer couldn't be read: ${e.message}" }
+                ledger.put(ShareLedger.LOOKED_AT to now)
+                return false
+            }
+            val address = homepage?.let {
+                try {
+                    BridgeAddress.discovered(it).toString()
+                } catch (e: IllegalArgumentException) {
+                    log.w { "GitHub names ${it.take(200)}, which can't be used: ${e.message}" }
+                    null
+                }
+            }
+            log.i { "GitHub names ${address ?: "no usable address"} (before: ${found ?: "none"})" }
+            ledger.put(ShareLedger.FOUND to address, ShareLedger.ETAG to response.headers["etag"], ShareLedger.LOOKED_AT to now)
+            return true
+        }
+        ledger.put(ShareLedger.LOOKED_AT to now)
+        if (response.status == 304) {
+            log.i { "GitHub still names ${found ?: "no usable address"}" }
+            return true
+        }
+        log.w { "GitHub answered HTTP ${response.status}; keeping ${found ?: "no address"}" }
+        return false
+    }
+
+    private fun askGitHub(etag: String?): BridgeResponse {
+        var url = URI(DISCOVERY_URL)
+        val headers = if (etag == null) emptyMap() else mapOf("If-None-Match" to etag)
+        repeat(MAX_HOPS) {
+            val response = guarded.send(BridgeRequest("GET", url, MAX_ANSWER_BYTES, "application/vnd.github+json", headers = headers))
+            val location = response.location
+            if (response.status !in REDIRECTS || location == null) return response
+            url = try {
+                url.resolve(location)
+            } catch (e: IllegalArgumentException) {
+                throw IOException("GitHub redirects to an unreadable address", e)
+            }
+            log.i { "GitHub redirects to $url" }
+        }
+        throw IOException("GitHub redirects too often")
+    }
+
+    companion object {
+        const val DISCOVERY_URL = "https://api.github.com/repos/kusl/myblazorplayground"
+        const val ASKED_GAP_MS = 60_000L
+        const val RETRY_GAP_MS = 60 * 60_000L
+        const val DAILY_GAP_MS = 24 * 60 * 60_000L
+        private const val MAX_HOPS = 4
+        private const val MAX_ANSWER_BYTES = 256 * 1024
+        private val REDIRECTS = setOf(301, 302, 307, 308)
+    }
+}
+
+==> app/src/main/java/com/github/kusl/myslots/share/ShareController.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.BridgeBackoff
+import com.github.kusl.myslots.core.BridgeException
+import com.github.kusl.myslots.core.BridgeProblem
+import com.github.kusl.myslots.core.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+data class ShareConfig(val on: Boolean = false, val server: String = "")
+
+data class ShareState(
+    val syncing: Boolean = false,
+    val online: Boolean = true,
+    val address: String? = null,
+    val lastSyncMs: Long? = null,
+    val problem: BridgeProblem? = null,
+    val retryAtMs: Long? = null,
+    val waiting: Long = 0,
+)
+
+class ShareController(
+    private val ledger: ShareLedger,
+    private val config: StateFlow<ShareConfig>,
+    private val changes: StateFlow<Long>,
+    private val open: suspend (custom: String, lookAgain: Boolean) -> Server,
+    private val sync: suspend (Server) -> Unit,
+    private val isOnline: () -> Boolean,
+    private val scheduleJob: () -> Unit,
+    private val scope: CoroutineScope,
+    private val uptime: () -> Long,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val timing: Timing = Timing(),
+) {
+    data class Timing(
+        val visiblePeriodMs: Long = 5 * 60_000L,
+        val hiddenPeriodMs: Long = 15 * 60_000L,
+        val routineGapMs: Long = 60_000,
+        val flushGapMs: Long = 10_000,
+        val jobMs: Long = 4 * 60_000L,
+    )
+
+    private enum class Want { NOTHING, ROUTINE, FLUSH, NOW, LOOK_AGAIN }
+
+    private val log = Logger("Share")
+    private val _state = MutableStateFlow(ShareState())
+    private val want = MutableStateFlow(Want.NOTHING)
+    private val runs = MutableStateFlow(0L)
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    @Volatile private var visible = false
+    @Volatile private var spinning = false
+    @Volatile private var lastRunAt: Long? = null
+    @Volatile private var notBefore = 0L
+    @Volatile private var pausedUntil = 0L
+    @Volatile private var failures = 0
+
+    val state: StateFlow<ShareState> = _state.asStateFlow()
+
+    fun start() {
+        scope.launch {
+            val last = ledger.get(ShareLedger.LAST_SYNC)?.toLongOrNull()
+            _state.update { it.copy(lastSyncMs = it.lastSyncMs ?: last) }
+        }
+        scope.launch {
+            config.collectLatest { (on, custom) ->
+                failures = 0
+                notBefore = 0
+                pausedUntil = 0
+                lastRunAt = null
+                val address = custom.ifBlank { ledger.get(ShareLedger.ADDRESS) }
+                _state.update { it.copy(syncing = false, problem = null, retryAtMs = null, address = address) }
+                if (on) {
+                    log.i { "Sharing is on, with ${if (custom.isBlank()) "the default server" else custom}" }
+                    want.value = Want.ROUTINE
+                    keepSyncing(custom)
+                }
+            }
+        }
+        scope.launch {
+            combine(config, changes) { c, _ -> c.on }.collect { on -> if (on) countWaiting() }
+        }
+    }
+
+    fun setVisible(isVisible: Boolean) {
+        visible = isVisible
+        if (isVisible) ask(Want.ROUTINE) else handOver()
+    }
+
+    fun setSpinning(isSpinning: Boolean) {
+        spinning = isSpinning
+        if (isSpinning || visible) wake.trySend(Unit) else handOver()
+    }
+
+    fun networkReturned() {
+        if (uptime() >= pausedUntil) notBefore = 0
+        ask(if (failures > 0) Want.FLUSH else Want.ROUTINE)
+    }
+
+    fun syncNow() = ask(Want.NOW)
+
+    fun findServer() = ask(Want.LOOK_AGAIN)
+
+    suspend fun finishSending(): Boolean {
+        if (countWaiting() == 0L) return true
+        withTimeoutOrNull(timing.jobMs) {
+            config.first { it.on }
+            if (uptime() < notBefore) return@withTimeoutOrNull
+            val before = runs.value
+            ask(Want.FLUSH)
+            combine(config, runs) { c, n -> !c.on || n != before }.first { it }
+        }
+        return countWaiting() == 0L
+    }
+
+    private fun handOver() {
+        if (!config.value.on) return
+        scope.launch {
+            val waiting = countWaiting()
+            if (waiting > 0) {
+                log.i { "$waiting spins still wait to be sent; the system finishes that once there is a network" }
+                scheduleJob()
+            }
+        }
+    }
+
+    private suspend fun countWaiting(): Long = try {
+        ledger.unsentCount().also { waiting -> _state.update { it.copy(waiting = waiting) } }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RuntimeException) {
+        log.w(e) { "Counting unsent spins failed" }
+        0
+    }
+
+    private fun ask(wanted: Want) {
+        want.update { maxOf(it, wanted) }
+        wake.trySend(Unit)
+    }
+
+    private suspend fun keepSyncing(custom: String) {
+        while (true) {
+            if (failures == 0 && lastRunAt?.let { uptime() - it < timing.routineGapMs } == true) want.compareAndSet(Want.ROUTINE, Want.NOTHING)
+            val wait = dueAt(want.value) - uptime()
+            when {
+                wait > 0 -> withTimeoutOrNull(wait) { wake.receive() }
+                !isOnline() -> {
+                    if (_state.value.online) log.i { "No network; sharing continues when it returns" }
+                    _state.update { it.copy(online = false) }
+                    withTimeoutOrNull(timing.routineGapMs) { wake.receive() }
+                }
+                else -> {
+                    val wanted = want.value
+                    want.value = Want.NOTHING
+                    run(custom, wanted)
+                }
+            }
+        }
+    }
+
+    private fun dueAt(wanted: Want): Long {
+        val gap = when (wanted) {
+            Want.NOW, Want.LOOK_AGAIN -> return pausedUntil
+            Want.FLUSH -> timing.flushGapMs
+            Want.ROUTINE -> timing.routineGapMs
+            Want.NOTHING -> if (visible) timing.visiblePeriodMs else if (spinning) timing.hiddenPeriodMs else return Long.MAX_VALUE
+        }
+        return maxOf(notBefore, lastRunAt?.plus(gap) ?: 0)
+    }
+
+    private suspend fun run(custom: String, wanted: Want) {
+        val started = uptime()
+        lastRunAt = started
+        log.i { "Sync starts ($wanted)" }
+        _state.update { it.copy(syncing = true, online = true) }
+        try {
+            val server = open(custom, wanted == Want.LOOK_AGAIN)
+            _state.update { it.copy(address = server.address) }
+            sync(server)
+            val now = clock()
+            ledger.put(ShareLedger.LAST_SYNC to now.toString())
+            failures = 0
+            notBefore = 0
+            pausedUntil = 0
+            _state.update { it.copy(lastSyncMs = now, problem = null, retryAtMs = null) }
+            log.i { "Sync done in ${uptime() - started} ms" }
+        } catch (e: CancellationException) {
+            log.i { "Sync stopped after ${uptime() - started} ms" }
+            throw e
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            failed(e, uptime() - started)
+        } finally {
+            lastRunAt = uptime()
+            _state.update { it.copy(syncing = false) }
+            runs.update { it + 1 }
+        }
+        countWaiting()
+    }
+
+    private fun failed(e: Exception, tookMs: Long) {
+        failures++
+        val retryAfter = (e as? BridgeException)?.retryAfterMs
+        val wait = BridgeBackoff.delayMs(failures, retryAfter)
+        notBefore = uptime() + wait
+        pausedUntil = if (retryAfter == null) 0 else uptime() + retryAfter
+        log.w(e) { "Sync failed after $tookMs ms (failure $failures in a row); next try in ${wait / 1_000} s" }
+        _state.update { it.copy(problem = (e as? BridgeException)?.problem ?: BridgeProblem.FAILED, retryAtMs = clock() + wait) }
+    }
+}
+
+==> app/src/main/java/com/github/kusl/myslots/share/ShareJobService.kt <==
+package com.github.kusl.myslots.share
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import com.github.kusl.myslots.MySlotsApp
+import com.github.kusl.myslots.core.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+class ShareJobService : JobService() {
+    private val log = Logger("ShareJob")
+    private var work: Job? = null
+
+    override fun onStartJob(params: JobParameters): Boolean {
+        val container = (application as MySlotsApp).container
+        work = container.scope.launch {
+            val done = try {
+                !container.settings.current().shareSpins || container.share.finishSending()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.w(e) { "Sending in the background failed" }
+                false
+            }
+            log.i { if (done) "Nothing left to send" else "Spins still wait; the system tries again later" }
+            jobFinished(params, !done)
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        log.i { "The system stopped the job" }
+        work?.cancel()
+        return true
+    }
+
+    companion object {
+        private const val JOB_ID = 1
+        private const val RETRY_MS = 10 * 60_000L
+
+        fun schedule(context: Context) {
+            val job = JobInfo.Builder(JOB_ID, ComponentName(context, ShareJobService::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setBackoffCriteria(RETRY_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .build()
+            try {
+                context.getSystemService(JobScheduler::class.java)?.schedule(job)
+            } catch (e: RuntimeException) {
+                Logger("ShareJob").w(e) { "The system refused the job; the next app start sends the rest" }
+            }
+        }
+    }
+}
+
+==> app/src/main/java/com/github/kusl/myslots/share/ShareLedger.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.SpinTable
+import com.github.kusl.myslots.core.WorldTally
+
+data class ShareMark(val epoch: String, val cursor: String, val startedAtMs: Long)
+
+enum class Restart { NONE, WORLD, EVERYTHING }
+
+class SharedPage(val mark: ShareMark, val restart: Restart, val batches: List<SpinTable>, val tally: WorldTally)
+
+class UnsentSpins(val seqs: LongArray, val spins: SpinTable) {
+    val size: Int get() = seqs.size
+}
+
+interface ShareLedger {
+    suspend fun get(name: String): String?
+
+    suspend fun put(vararg values: Pair<String, String?>)
+
+    suspend fun mark(): ShareMark?
+
+    suspend fun store(page: SharedPage)
+
+    suspend fun unsent(limit: Int): UnsentSpins
+
+    suspend fun unsentCount(): Long
+
+    suspend fun markSent(spins: UnsentSpins)
+
+    companion object {
+        const val ADDRESS = "address"
+        const val FOUND = "found"
+        const val ETAG = "etag"
+        const val LOOKED_AT = "looked_at_ms"
+        const val LAST_SYNC = "last_sync_ms"
+    }
+}
+
+==> app/src/main/java/com/github/kusl/myslots/share/ShareSync.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.BridgeChannel
+import com.github.kusl.myslots.core.BridgeClient
+import com.github.kusl.myslots.core.BridgeException
+import com.github.kusl.myslots.core.BridgeInfo
+import com.github.kusl.myslots.core.BridgeItem
+import com.github.kusl.myslots.core.BridgeProblem
+import com.github.kusl.myslots.core.BridgeProtocol
+import com.github.kusl.myslots.core.ExportCodec
+import com.github.kusl.myslots.core.ExportException
+import com.github.kusl.myslots.core.Logger
+import com.github.kusl.myslots.core.SpinTable
+import com.github.kusl.myslots.core.WorldTally
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runInterruptible
+
+data class ShareOutcome(val sent: Int = 0, val received: Int = 0)
+
+class ShareSync(
+    private val ledger: ShareLedger,
+    private val limits: Limits = Limits(),
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    data class Limits(val pageRecords: Int = 50, val spinsPerRecord: Int = 5_000, val recordsPerPush: Int = 10)
+
+    private class Pushed(val spins: Int, val sameEpoch: Boolean)
+
+    private val log = Logger("ShareSync")
+
+    suspend fun run(server: Server): ShareOutcome {
+        val client = server.client
+        val info = server.info
+        val channel = info.spins
+            ?: throw BridgeException(BridgeProblem.CHANNEL_CLOSED, "${client.base} has no open ${BridgeProtocol.APP}/${BridgeProtocol.CHANNEL} channel")
+        var received = pull(client, info, channel)
+        var sent = 0
+        repeat(MAX_ROUNDS) {
+            val pushed = push(client, info, channel)
+            sent += pushed.spins
+            if (pushed.spins > 0 || !pushed.sameEpoch) received += pull(client, info, null)
+            if (pushed.sameEpoch) {
+                log.i { "Synced with ${client.base}: sent $sent spins, read $received" }
+                return ShareOutcome(sent, received)
+            }
+            log.i { "The channel started over during the sync; sending what it lacks" }
+        }
+        throw BridgeException(BridgeProblem.AWAY, "${client.base} keeps starting its channel over")
+    }
+
+    private suspend fun pull(client: BridgeClient, info: BridgeInfo, channel: BridgeChannel?): Int {
+        var mark = ledger.mark()
+        val stale = mark != null && clock() - mark.startedAtMs !in -START_OVER_MS..START_OVER_MS
+        if (stale) log.i { "Reading the channel from the start again, as every month" }
+        if (!stale && mark != null && mark.epoch == channel?.epoch && mark.cursor == channel.cursor) return 0
+        var cursor = if (stale) "" else mark?.cursor.orEmpty()
+        var fromStart = stale
+        val most = info.limits.maxPullRecords.coerceAtLeast(1)
+        var limit = limits.pageRecords.coerceAtMost(most)
+        var received = 0
+        while (true) {
+            val page = try {
+                ask { client.pull(cursor, limit) }
+            } catch (e: BridgeException) {
+                if (e.problem != BridgeProblem.TOO_LARGE || limit == 1) throw e
+                limit = maxOf(1, limit / 4)
+                log.w { "${e.message}; asking for $limit records at a time" }
+                continue
+            }
+            val restart = when {
+                page.reset || page.epoch != mark?.epoch -> Restart.EVERYTHING
+                fromStart -> Restart.WORLD
+                else -> Restart.NONE
+            }
+            if (restart == Restart.EVERYTHING) {
+                log.i { "New channel life ${page.epoch} (before: ${mark?.epoch ?: "none"}, reset ${page.reset}); every spin counts as unsent" }
+            }
+            val batches = page.records.mapNotNull(::read)
+            if (batches.size < page.records.size) log.w { "Skipped ${page.records.size - batches.size} unreadable records of ${page.records.size}" }
+            val tally = WorldTally(latestMs = clock() + MAX_AHEAD_MS, keep = KEEP_WINS)
+            batches.forEach(tally::add)
+            if (tally.ignored > 0) log.w { "Ignored ${tally.ignored} spins dated in the future" }
+            val next = ShareMark(page.epoch, page.cursor, if (restart == Restart.NONE && mark != null) mark.startedAtMs else clock())
+            ledger.store(SharedPage(next, restart, batches, tally))
+            mark = next
+            fromStart = false
+            received += tally.added
+            if (!page.more) return received
+            if (page.records.sumOf { it.data.length } < SMALL_PAGE_CHARS) limit = minOf(limit * 2, most)
+            if (page.cursor == cursor) throw BridgeException(BridgeProblem.NOT_A_BRIDGE, "${client.base} says there is more but its cursor doesn't move")
+            cursor = page.cursor
+        }
+    }
+
+    private fun read(item: BridgeItem): SpinTable? {
+        if (item.data.length > MAX_RECORD_CHARS) return null
+        val data = BridgeProtocol.intactData(item) ?: return null
+        return try {
+            ExportCodec.unpack(data).takeIf { it.size > 0 && ExportCodec.pack(it).contentEquals(data) }
+        } catch (_: ExportException) {
+            null
+        }
+    }
+
+    private suspend fun push(client: BridgeClient, info: BridgeInfo, channel: BridgeChannel): Pushed {
+        val epoch = ledger.mark()?.epoch ?: return Pushed(0, sameEpoch = false)
+        val spinsPerRecord = minOf(limits.spinsPerRecord.toLong(), (channel.maxRecordBytes - RECORD_OVERHEAD) / MAX_SPIN_BYTES).coerceAtLeast(1).toInt()
+        val recordBytes = RECORD_OVERHEAD + spinsPerRecord * MAX_SPIN_BYTES
+        val recordsPerPush = minOf(limits.recordsPerPush, info.limits.maxPushRecords, (info.limits.maxRequestBytes / (2L * recordBytes)).coerceAtMost(1_000).toInt()).coerceAtLeast(1)
+        val limit = spinsPerRecord * recordsPerPush
+        var sent = 0
+        while (true) {
+            val batch = ledger.unsent(limit)
+            if (batch.size == 0) break
+            val records = batch.spins.chunked(spinsPerRecord).map(ExportCodec::pack)
+            val answer = ask { client.push(records) }
+            if (answer.epoch != epoch) return Pushed(sent, sameEpoch = false)
+            val statuses = answer.results.associate { it.id to it.status }
+            val missing = records.count { BridgeProtocol.idOf(it) !in statuses }
+            if (missing > 0) throw BridgeException(BridgeProblem.NOT_A_BRIDGE, "${client.base} acknowledged ${records.size - missing} of ${records.size} records")
+            ledger.markSent(batch)
+            sent += batch.size
+            log.i { "Sent ${batch.size} spins in ${records.size} records: ${statuses.values.groupingBy { it }.eachCount()}" }
+            if (batch.size < limit) break
+        }
+        return Pushed(sent, sameEpoch = true)
+    }
+
+    private suspend fun <T> ask(request: () -> T): T {
+        repeat(SHORT_PAUSES) {
+            try {
+                return runInterruptible(Dispatchers.IO, request)
+            } catch (e: BridgeException) {
+                val pause = e.retryAfterMs
+                if (e.problem != BridgeProblem.BUSY || pause == null || pause > MAX_SHORT_PAUSE_MS) throw e
+                log.i { "${e.message}; waiting $pause ms" }
+                delay(pause)
+            }
+        }
+        return runInterruptible(Dispatchers.IO, request)
+    }
+
+    companion object {
+        const val KEEP_WINS = 200
+        const val START_OVER_MS = 30L * 24 * 60 * 60_000
+        const val MAX_AHEAD_MS = 24L * 60 * 60_000
+        private const val MAX_RECORD_CHARS = 256 * 1024
+        private const val SMALL_PAGE_CHARS = 1024 * 1024
+        private const val RECORD_OVERHEAD = 16
+        private const val MAX_SPIN_BYTES = 17
+        private const val MAX_ROUNDS = 3
+        private const val SHORT_PAUSES = 3
+        private const val MAX_SHORT_PAUSE_MS = 5_000L
+    }
+}
+
 ==> app/src/main/java/com/github/kusl/myslots/ui/AppRoot.kt <==
 package com.github.kusl.myslots.ui
 
@@ -4098,6 +5574,7 @@ enum class Tab(val label: String, @DrawableRes val icon: Int) {
 fun AppRoot(container: AppContainer) {
     var tabName by rememberSaveable { mutableStateOf(Tab.PLAY.name) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var everyone by rememberSaveable { mutableStateOf(false) }
     val tab = Tab.valueOf(tabName)
     val importState by container.backup.importState.collectAsStateWithLifecycle()
 
@@ -4120,7 +5597,7 @@ fun AppRoot(container: AppContainer) {
                     when (tab) {
                         Tab.PLAY -> MachineRoute(container, onOpenSpin = { detailId = it.id.toString() })
                         Tab.HISTORY -> HistoryRoute(container, onOpenSpin = { detailId = it.id.toString() })
-                        Tab.STATS -> StatsRoute(container)
+                        Tab.STATS -> StatsRoute(container, everyone, onEveryone = { everyone = it }, onOpenSpin = { detailId = it.id.toString() })
                         Tab.SETTINGS -> SettingsRoute(container)
                     }
                 }
@@ -4532,10 +6009,13 @@ import com.github.kusl.myslots.ui.theme.Casino
 @Composable
 fun SpinDetailRoute(container: AppContainer, id: String, onBack: () -> Unit) {
     var spin by remember(id) { mutableStateOf<Spin?>(null) }
+    var mine by remember(id) { mutableStateOf(true) }
     var missing by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id) {
         val parsed = runCatching { SpinId.parse(id) }.getOrNull()
-        spin = parsed?.let { container.store.find(it) }
+        val own = parsed?.let { container.store.find(it) }
+        mine = own != null
+        spin = own ?: parsed?.let { container.shared.find(it) }
         missing = spin == null
     }
     Column(Modifier.fillMaxSize()) {
@@ -4545,7 +6025,7 @@ fun SpinDetailRoute(container: AppContainer, id: String, onBack: () -> Unit) {
         }
         val s = spin
         when {
-            s != null -> SpinDetail(s)
+            s != null -> SpinDetail(s, mine)
             missing -> Text("This spin isn't on this phone.", Modifier.padding(24.dp), color = Casino.textDim)
             else -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
@@ -4554,7 +6034,7 @@ fun SpinDetailRoute(container: AppContainer, id: String, onBack: () -> Unit) {
 
 /** Everything about one spin: how rare it was, why, when, and how to check it. */
 @Composable
-fun SpinDetail(spin: Spin) {
+fun SpinDetail(spin: Spin, mine: Boolean = true) {
     val outcome = spin.outcome
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -4595,7 +6075,7 @@ fun SpinDetail(spin: Spin) {
                 Text("DETAILS", style = MaterialTheme.typography.labelSmall, color = Casino.textDim)
                 DetailLine("When", Format.fullTime(spin.atMillis))
                 DetailLine("UTC", Format.utc(spin.atMillis))
-                DetailLine("Pressed by", if (spin.auto) "Auto spin" else "You")
+                DetailLine("Pressed by", if (mine) (if (spin.auto) "Auto spin" else "You") else (if (spin.auto) "Another player's auto spin" else "Another player"))
                 if (spin.seq > 0) DetailLine("Spin number", "#${Odds.count(spin.seq)} on this phone")
                 SpinIdLine(spin.id)
             }
@@ -6104,6 +7584,7 @@ fun SettingsRoute(container: AppContainer) {
         Column(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SettingsCards(settings) { change -> container.settings.edit(change) }
             BackupCard(container.backup, stats?.total)
+            ShareRoute(container, settings)
             LogCard(container)
             AboutCard()
         }
@@ -6151,12 +7632,12 @@ fun SettingsCards(settings: Settings, edit: ((Settings) -> Settings) -> Unit) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp), color = Casino.gold, modifier = Modifier.padding(bottom = 4.dp))
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Casino.text)
@@ -6261,8 +7742,8 @@ private fun LogCard(container: AppContainer) {
     CasinoCard(Modifier.fillMaxWidth()) {
         SectionLabel("RECENT LOG")
         Text(
-            "My Slots has no telemetry and no internet permission. It keeps its last few hundred log lines in memory, " +
-                "so you can copy them into a bug report.",
+            "My Slots has no telemetry, and it goes online only while you share your spins. It keeps its last 2,000 log lines " +
+                "in memory, so you can copy them into a bug report.",
             style = MaterialTheme.typography.bodySmall,
             color = Casino.textDim,
         )
@@ -6318,6 +7799,355 @@ private fun AboutCard() {
     }
 }
 
+==> app/src/main/java/com/github/kusl/myslots/ui/settings/ShareCard.kt <==
+package com.github.kusl.myslots.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.kusl.myslots.AppContainer
+import com.github.kusl.myslots.core.BridgeAddress
+import com.github.kusl.myslots.core.Odds
+import com.github.kusl.myslots.data.Settings
+import com.github.kusl.myslots.share.ShareState
+import com.github.kusl.myslots.ui.Format
+import com.github.kusl.myslots.ui.components.CasinoCard
+import com.github.kusl.myslots.ui.theme.Casino
+
+const val SHARE_NOTICE =
+    "Every spin on this phone, imported ones included, and every spin you make while this is on goes to a public server on the internet, where anyone can read it.\n\n" +
+        "A shared spin says when it happened, to the millisecond, what it showed and whether auto spin pressed the button. " +
+        "No name, account, phone ID or location goes with it. The times do show when you play, and spins sent together can be seen to come from one player. " +
+        "Like any website, the server and GitHub, which knows the server's address, see your internet address.\n\n" +
+        "What has been sent can't be taken back; turning this off only stops sending more. " +
+        "It uses any connection, mobile data included, and may finish sending while the app is closed."
+
+fun shareLine(on: Boolean, share: ShareState): String {
+    val waiting = when (share.waiting) {
+        0L -> ""
+        1L -> " 1 spin is waiting to be sent."
+        else -> " ${Odds.count(share.waiting)} spins are waiting to be sent."
+    }
+    val last = share.lastSyncMs?.let { " Last synced ${Format.shortTime(it)}." }.orEmpty()
+    return when {
+        !on -> "Sharing is off: nothing is sent or fetched.$last"
+        share.syncing -> "Syncing…$waiting"
+        !share.online -> "No network. Sharing continues when it's back.$waiting"
+        share.problem != null -> share.problem.calm + share.retryAtMs?.let { " Next try ${Format.shortTime(it)}." }.orEmpty() + waiting
+        share.lastSyncMs == null -> "Looking for the server…$waiting"
+        else -> (waiting.ifEmpty { "Everything is shared." } + last).trim()
+    }
+}
+
+@Composable
+fun ShareRoute(container: AppContainer, settings: Settings) {
+    val share by container.share.state.collectAsStateWithLifecycle()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    ShareCard(
+        settings = settings,
+        share = share,
+        onSwitch = { on -> if (on) asking = true else container.settings.edit { it.copy(shareSpins = false) } },
+        onSyncNow = container.share::syncNow,
+        onFindServer = container.share::findServer,
+        onChooseServer = { choosing = true },
+    )
+    if (asking) {
+        ShareDialog(
+            onAccept = {
+                asking = false
+                container.settings.edit { it.copy(shareSpins = true) }
+            },
+            onDecline = { asking = false },
+        )
+    }
+    if (choosing) {
+        ServerDialog(
+            current = settings.shareServer,
+            onSave = { address ->
+                choosing = false
+                container.settings.edit { it.copy(shareServer = address) }
+            },
+            onDismiss = { choosing = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ShareCard(
+    settings: Settings,
+    share: ShareState,
+    onSwitch: (Boolean) -> Unit,
+    onSyncNow: () -> Unit,
+    onFindServer: () -> Unit,
+    onChooseServer: () -> Unit,
+) {
+    val on = settings.shareSpins
+    val custom = settings.shareServer.isNotBlank()
+    CasinoCard(Modifier.fillMaxWidth()) {
+        SectionLabel("EVERYONE")
+        SwitchRow(
+            "Share my spins with everyone",
+            "Sends every spin on this phone, old and new, to a public server, and shows everyone's results under Stats. You'll see what that means before anything is sent.",
+            on,
+            onSwitch,
+        )
+        Text(
+            shareLine(on, share),
+            style = MaterialTheme.typography.bodySmall,
+            color = Casino.goldLight,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Text(
+            when {
+                custom -> "Your server: ${settings.shareServer}"
+                on && share.address != null -> "Default server: ${share.address}"
+                else -> "Default server, found through github.com/kusl/myblazorplayground"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = Casino.textDim,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (on) {
+                TextButton(onClick = onSyncNow, enabled = !share.syncing) { Text("Sync now") }
+                if (!custom) TextButton(onClick = onFindServer, enabled = !share.syncing) { Text("Find the server again") }
+            }
+            TextButton(onClick = onChooseServer) { Text("Choose a server") }
+        }
+    }
+}
+
+@Composable
+fun ShareDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDecline,
+        title = { Text("Share all your spins with everyone?") },
+        text = { Text(SHARE_NOTICE, modifier = Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { Button(onClick = onAccept) { Text("Share them") } },
+        dismissButton = { TextButton(onClick = onDecline) { Text("Not now") } },
+    )
+}
+
+@Composable
+fun ServerDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var address by rememberSaveable { mutableStateOf(current) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose a server") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Any server that runs the same bridge and has a channel for My Slots works. Your spins then go there instead of to the default server.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = {
+                        address = it.take(200)
+                        error = null
+                    },
+                    label = { Text("Address (https://…)") },
+                    singleLine = true,
+                    isError = error != null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    try {
+                        onSave(BridgeAddress.custom(address).toString())
+                    } catch (e: IllegalArgumentException) {
+                        error = e.message
+                    }
+                },
+            ) { Text("Use this server") }
+        },
+        dismissButton = {
+            Row {
+                if (current.isNotBlank()) TextButton(onClick = { onSave("") }) { Text("Use the default") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+==> app/src/main/java/com/github/kusl/myslots/ui/stats/EveryoneScreen.kt <==
+package com.github.kusl.myslots.ui.stats
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.kusl.myslots.AppContainer
+import com.github.kusl.myslots.core.Odds
+import com.github.kusl.myslots.core.SharedSpin
+import com.github.kusl.myslots.core.Spin
+import com.github.kusl.myslots.core.World
+import com.github.kusl.myslots.share.ShareState
+import com.github.kusl.myslots.ui.Format
+import com.github.kusl.myslots.ui.components.CasinoCard
+import com.github.kusl.myslots.ui.components.Figure
+import com.github.kusl.myslots.ui.components.ReelTiles
+import com.github.kusl.myslots.ui.components.ScreenTitle
+import com.github.kusl.myslots.ui.settings.ShareDialog
+import com.github.kusl.myslots.ui.settings.shareLine
+import com.github.kusl.myslots.ui.theme.Casino
+
+@Composable
+fun EveryoneRoute(container: AppContainer, onOpenSpin: (Spin) -> Unit, header: @Composable () -> Unit) {
+    val world by container.shared.world.collectAsStateWithLifecycle()
+    val settings by container.settings.state.collectAsStateWithLifecycle()
+    val share by container.share.state.collectAsStateWithLifecycle()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    EveryoneContent(world, settings.shareSpins, share, onShare = { asking = true }, onOpenSpin = onOpenSpin, header = header)
+    if (asking) {
+        ShareDialog(
+            onAccept = {
+                asking = false
+                container.settings.edit { it.copy(shareSpins = true) }
+            },
+            onDecline = { asking = false },
+        )
+    }
+}
+
+@Composable
+fun EveryoneContent(
+    world: World?,
+    on: Boolean,
+    share: ShareState,
+    onShare: () -> Unit,
+    onOpenSpin: (Spin) -> Unit,
+    header: @Composable () -> Unit = {},
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        ScreenTitle("Stats", "Spins shared by everyone, against what the odds predict")
+        header()
+        if (world == null) {
+            Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return@Column
+        }
+        val stats = world.stats
+        Column(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (!on) {
+                CasinoCard(Modifier.fillMaxWidth()) {
+                    Text(
+                        "Share your spins with everyone, and see how everyone else's turned out. Nothing leaves this phone until you say so.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Casino.text,
+                    )
+                    Button(onClick = onShare, modifier = Modifier.padding(top = 10.dp)) { Text("Share my spins") }
+                }
+            }
+            if (on || stats.total > 0) {
+                CasinoCard(Modifier.fillMaxWidth()) {
+                    Figure("Spins", Odds.count(stats.total), color = Casino.goldLight, note = "${Odds.count(stats.manual)} by hand · ${Odds.count(stats.auto)} auto")
+                    WinFigures(stats)
+                    stats.rarest?.let {
+                        Text(
+                            "Rarest so far: ${it.title} (${Odds.oneIn(it)})",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Casino.goldLight,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                    Text(
+                        shareLine(on, share),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Casino.textDim,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+            if (stats.total > 0) {
+                Latest("LATEST JACKPOTS", world.jackpots, onOpenSpin)
+                Latest("LATEST WINS", world.wins, onOpenSpin)
+                SeenAndExpected(stats)
+                Text(
+                    "Anyone can send spins to the server, made-up ones too. Each result here is worked out from its spin's ID, but nobody can check that the ID was drawn fairly.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Casino.textDim,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Latest(title: String, spins: List<SharedSpin>, onOpen: (Spin) -> Unit) {
+    if (spins.isEmpty()) return
+    CasinoCard(Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.labelSmall, color = Casino.textDim)
+        for ((spin, mine) in spins) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpen(spin) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ReelTiles(spin.reels, size = 24.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(spin.outcome.title, style = MaterialTheme.typography.titleSmall, color = Casino.tier(spin.outcome.tier))
+                    Text(
+                        Format.shortTime(spin.atMillis) + if (mine) " · you" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Casino.textDim,
+                    )
+                }
+            }
+        }
+    }
+}
+
 ==> app/src/main/java/com/github/kusl/myslots/ui/stats/StatsScreen.kt <==
 package com.github.kusl.myslots.ui.stats
 
@@ -6334,6 +8164,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -6351,7 +8183,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.kusl.myslots.AppContainer
 import com.github.kusl.myslots.core.Odds
 import com.github.kusl.myslots.core.Outcome
+import com.github.kusl.myslots.core.Spin
 import com.github.kusl.myslots.core.SpinStats
+import com.github.kusl.myslots.core.Symbols
 import com.github.kusl.myslots.ui.Format
 import com.github.kusl.myslots.ui.components.CasinoCard
 import com.github.kusl.myslots.ui.components.Figure
@@ -6360,15 +8194,29 @@ import com.github.kusl.myslots.ui.theme.Casino
 import java.util.Locale
 
 @Composable
-fun StatsRoute(container: AppContainer) {
-    val stats by container.store.stats.collectAsStateWithLifecycle()
-    StatsContent(stats)
+fun StatsRoute(container: AppContainer, everyone: Boolean, onEveryone: (Boolean) -> Unit, onOpenSpin: (Spin) -> Unit) {
+    if (everyone) {
+        EveryoneRoute(container, onOpenSpin) { WhoseStats(everyone = true, onEveryone) }
+    } else {
+        val stats by container.store.stats.collectAsStateWithLifecycle()
+        StatsContent(stats) { WhoseStats(everyone = false, onEveryone) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WhoseStats(everyone: Boolean, onEveryone: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = !everyone, onClick = { onEveryone(false) }, label = { Text("You") })
+        FilterChip(selected = everyone, onClick = { onEveryone(true) }, label = { Text("Everyone") })
+    }
 }
 
 @Composable
-fun StatsContent(stats: SpinStats?) {
+fun StatsContent(stats: SpinStats?, header: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ScreenTitle("Stats", "Everything you've spun, against what the odds predict")
+        header()
         if (stats == null) {
             Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
@@ -6378,22 +8226,7 @@ fun StatsContent(stats: SpinStats?) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Figure("Spins", Odds.count(stats.total), color = Casino.goldLight, note = "${Odds.count(stats.manual)} by you · ${Odds.count(stats.auto)} auto")
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Figure(
-                        "Wins",
-                        Odds.count(stats.wins),
-                        Modifier.weight(1f),
-                        color = Casino.emerald,
-                        note = "expected ${expected(stats.total * Outcome.WINNING_WAYS.toDouble() / com.github.kusl.myslots.core.Symbols.OUTCOMES)}",
-                    )
-                    Figure(
-                        "Jackpots",
-                        Odds.count(stats.jackpots),
-                        Modifier.weight(1f),
-                        color = Casino.gold,
-                        note = "expected ${expected(stats.total * Outcome.JACKPOT_WAYS.toDouble() / com.github.kusl.myslots.core.Symbols.OUTCOMES)}",
-                    )
-                }
+                WinFigures(stats)
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Figure("Since last win", Odds.count(stats.sinceWin), Modifier.weight(1f), note = "spins")
                     Figure("Since last jackpot", Odds.count(stats.sinceJackpot), Modifier.weight(1f), note = "spins")
@@ -6411,18 +8244,43 @@ fun StatsContent(stats: SpinStats?) {
                 }
             }
 
-            CasinoCard(Modifier.fillMaxWidth()) {
-                Text("SEEN AND EXPECTED", style = MaterialTheme.typography.labelSmall, color = Casino.textDim)
-                Text(
-                    "Each bar is how often an outcome came up compared with the long-run average for ${Odds.count(stats.total)} spins. " +
-                        "The gold tick is the average. Rare outcomes swing a lot until you've made many spins.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Casino.textDim,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                )
-                for (o in Outcome.winnersByRarity + Outcome.NOTHING) OutcomeBar(o, stats)
-            }
+            SeenAndExpected(stats)
         }
+    }
+}
+
+@Composable
+internal fun WinFigures(stats: SpinStats) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Figure(
+            "Wins",
+            Odds.count(stats.wins),
+            Modifier.weight(1f),
+            color = Casino.emerald,
+            note = "expected ${expected(stats.total * Outcome.WINNING_WAYS.toDouble() / Symbols.OUTCOMES)}",
+        )
+        Figure(
+            "Jackpots",
+            Odds.count(stats.jackpots),
+            Modifier.weight(1f),
+            color = Casino.gold,
+            note = "expected ${expected(stats.total * Outcome.JACKPOT_WAYS.toDouble() / Symbols.OUTCOMES)}",
+        )
+    }
+}
+
+@Composable
+internal fun SeenAndExpected(stats: SpinStats) {
+    CasinoCard(Modifier.fillMaxWidth()) {
+        Text("SEEN AND EXPECTED", style = MaterialTheme.typography.labelSmall, color = Casino.textDim)
+        Text(
+            "Each bar is how often an outcome came up compared with the long-run average for ${Odds.count(stats.total)} spins. " +
+                "The gold tick is the average. Rare outcomes swing a lot until there are many spins.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Casino.textDim,
+            modifier = Modifier.padding(vertical = 6.dp),
+        )
+        for (o in Outcome.winnersByRarity + Outcome.NOTHING) OutcomeBar(o, stats)
     }
 }
 
@@ -6877,11 +8735,190 @@ fun MySlotsTheme(content: @Composable () -> Unit) {
     <cache-path name="exports" path="exports/" />
 </paths>
 
+==> app/src/test/java/com/github/kusl/myslots/core/BridgeClientTest.kt <==
+package com.github.kusl.myslots.core
+
+import java.io.IOException
+import java.net.URI
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BridgeClientTest {
+    private val sent = ArrayList<BridgeRequest>()
+    private var answer: (BridgeRequest) -> BridgeResponse = { BridgeResponse(200, emptyMap(), ByteArray(0)) }
+    private val client = BridgeClient(URI("https://bridge.example:8443")) {
+        sent += it
+        answer(it)
+    }
+
+    private fun answers(status: Int, body: String, vararg headers: Pair<String, String>) {
+        answer = { BridgeResponse(status, mapOf(*headers), body.encodeToByteArray()) }
+    }
+
+    private fun problem(block: () -> Unit): BridgeException {
+        try {
+            block()
+        } catch (e: BridgeException) {
+            return e
+        }
+        throw AssertionError("Expected a BridgeException")
+    }
+
+    @Test
+    fun `only the real protocol and version count as a bridge`() {
+        answers(200, """{"protocol":"opaque-record-bridge","version":1}""")
+        assertEquals(1, client.info().version)
+        assertEquals("https://bridge.example:8443/bridge/v1", sent.single().url.toString())
+        for (body in listOf("""{"protocol":"opaque-record-bridge","version":2}""", """{"protocol":"other","version":1}""", "{}", "<html>", "", "[]")) {
+            answers(200, body)
+            assertEquals(body, BridgeProblem.NOT_A_BRIDGE, problem { client.info() }.problem)
+        }
+    }
+
+    @Test
+    fun `every kind of failure gets its own meaning`() {
+        fun of(status: Int, body: String = "<html>", vararg headers: Pair<String, String>): BridgeException {
+            answers(status, body, *headers)
+            return problem { client.pull(null, 1) }
+        }
+        assertEquals(BridgeProblem.CHANNEL_CLOSED, of(404, """{"error":"unknown_channel","message":"m"}""").problem)
+        assertEquals(BridgeProblem.NOT_A_BRIDGE, of(404).problem)
+        assertEquals(BridgeProblem.NOT_A_BRIDGE, of(302, "", "location" to "https://elsewhere.example/").problem)
+        assertEquals(BridgeProblem.TOO_LARGE, of(413, """{"error":"request_too_large","message":"m"}""").problem)
+        assertEquals(BridgeProblem.REFUSED, of(400, """{"error":"invalid_request","message":"m"}""").problem)
+        for (status in listOf(500, 502, 503, 530)) assertEquals(BridgeProblem.AWAY, of(status).problem)
+        val busy = of(503, """{"error":"unavailable","message":"m"}""", "Retry-After" to "30")
+        assertEquals(BridgeProblem.BUSY to 30_000L, busy.problem to busy.retryAfterMs)
+        assertEquals(1_000L, of(429, "Too many requests.", "retry-after" to "1").retryAfterMs)
+        assertEquals(60_000L, of(429, "Too many requests.").retryAfterMs)
+        assertEquals(86_400_000L, of(429, "", "retry-after" to "99999999999").retryAfterMs)
+        answer = { throw IOException("Unable to resolve host") }
+        assertEquals(BridgeProblem.AWAY, problem { client.info() }.problem)
+        answer = { throw AnswerTooLargeException(it.maxBytes) }
+        assertEquals(BridgeProblem.TOO_LARGE, problem { client.pull(null, 1) }.problem)
+    }
+
+    @Test
+    fun `a push is a JSON list of base64 strings`() {
+        answers(200, """{"epoch":"e","results":[{"id":"x","status":"stored"}]}""")
+        assertEquals("stored", client.push(listOf("hi".encodeToByteArray(), byteArrayOf(0))).results.single().status)
+        assertEquals("POST", sent.single().method)
+        assertEquals("""{"records":["aGk=","AA=="]}""", sent.single().body!!.decodeToString())
+        answers(200, """{"epoch":"e"}""")
+        assertEquals(BridgeProblem.NOT_A_BRIDGE, problem { client.push(emptyList()) }.problem)
+    }
+}
+
+==> app/src/test/java/com/github/kusl/myslots/core/BridgeProtocolTest.kt <==
+package com.github.kusl.myslots.core
+
+import kotlin.random.Random
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class BridgeProtocolTest {
+
+    private fun hex(text: String) = text.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+    private fun refused(block: () -> Unit) {
+        try {
+            block()
+        } catch (_: IllegalArgumentException) {
+            return
+        }
+        fail("Expected a refusal")
+    }
+
+    @Test
+    fun `ids and base64 match the server's test vectors`() {
+        val vectors = listOf(
+            Triple("6869", "aGk=", "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4"),
+            Triple("00", "AA==", "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"),
+            Triple("fbeffffe", "++///g==", "126629276c574cf904bc5c4207c7481c093151ba09f3338529d2b1f4ced62b5e"),
+            Triple("6e61c3af766520e29883", "bmHDr3ZlIOKYgw==", "090b6d95f29a5638955bac4d0cd4ba18e8733d26d0889afcc3d58c357847088e"),
+        )
+        for ((bytes, data, id) in vectors) {
+            assertEquals(data, BridgeProtocol.encodeData(hex(bytes)))
+            assertArrayEquals(hex(bytes), BridgeProtocol.decodeData(data))
+            assertEquals(id, BridgeProtocol.idOf(hex(bytes)))
+            assertArrayEquals(hex(bytes), BridgeProtocol.intactData(BridgeItem(id, data)))
+        }
+        for (bad in listOf("aGk", "--__", "hello!")) assertNull(BridgeProtocol.decodeData(bad))
+        for (id in listOf("", vectors[0].third.uppercase(), "8f43", "zz" + vectors[0].third.drop(2))) {
+            assertNull(BridgeProtocol.intactData(BridgeItem(id, "aGk=")))
+        }
+    }
+
+    @Test
+    fun `answers with fields from newer servers still parse`() {
+        val info = BridgeProtocol.parseInfo(
+            """{"protocol":"opaque-record-bridge","version":1,"server":"s","future":{"a":[1,{"b":null}]},"limits":{"maxRequestBytes":1000,"maxPushRecords":5,"maxPullRecords":6,"new":1},
+            "channels":[{"app":"other","channel":"spins","epoch":"x","cursor":"x.1","maxRecordBytes":1},
+            {"app":"myslots","channel":"spins","description":"d","epoch":"e","cursor":"e.42","records":42,"usedBytes":5,"capacityBytes":6,"maxRecordBytes":131072}]}""".encodeToByteArray(),
+        )
+        assertEquals("e.42", info.spins!!.cursor)
+        assertEquals(BridgeLimits(1000, 5, 6), info.limits)
+        assertNull(info.copy(channels = info.channels.take(1)).spins)
+        assertTrue(BridgeProtocol.parsePage("""{"epoch":"e","reset":true,"records":[],"cursor":"c","more":false,"x":1}""".encodeToByteArray()).reset)
+    }
+
+    @Test
+    fun `paths carry the cursor untouched`() {
+        assertEquals("/bridge/v1/myslots/spins/records?limit=50", BridgeProtocol.pullPath(null, 50))
+        assertEquals("/bridge/v1/myslots/spins/records?limit=50", BridgeProtocol.pullPath("", 50))
+        assertEquals("/bridge/v1/myslots/spins/records?limit=5&after=a%2Bb%26c%3D.1", BridgeProtocol.pullPath("a+b&c=.1", 5))
+    }
+
+    @Test
+    fun `the homepage comes out of GitHub's answer, or nothing does`() {
+        val answer = """{"id":1,"owner":{"login":"kusl","homepage":"https://wrong.example"},"homepage":" https://a-b.trycloudflare.com ","mirror_url":null}"""
+        assertEquals("https://a-b.trycloudflare.com", BridgeProtocol.homepage(answer.encodeToByteArray()))
+        for (none in listOf("{}", """{"homepage":null}""", """{"homepage":""}""", """{"homepage":7}""", """{"homepage":["x"]}""")) {
+            assertNull(none, BridgeProtocol.homepage(none.encodeToByteArray()))
+        }
+        for (bad in listOf("", "<html>", "[]", "null")) {
+            try {
+                BridgeProtocol.homepage(bad.encodeToByteArray())
+                fail("Expected $bad to be refused")
+            } catch (e: BridgeException) {
+                assertEquals(BridgeProblem.NO_ADDRESS, e.problem)
+            }
+        }
+    }
+
+    @Test
+    fun `addresses are reduced to a plain https origin`() {
+        assertEquals("https://slots.example", BridgeAddress.custom(" Slots.Example/bridge/v1?x=1#y ").toString())
+        assertEquals("https://10.0.0.5:8443", BridgeAddress.custom("https://10.0.0.5:8443/").toString())
+        assertEquals("https://slots.example", BridgeAddress.custom("https://slots.example:443").toString())
+        for (bad in listOf("", "  ", "http://slots.example", "ftp://x.example", "https://", "https://me:pw@x.example", "https://x.example:70000", "a b")) refused { BridgeAddress.custom(bad) }
+        assertEquals("https://a-b.trycloudflare.com", BridgeAddress.discovered("https://a-b.trycloudflare.com/").toString())
+        for (bad in listOf("http://a.example", "a.example", "https://a.example:8443", "https://u@a.example")) refused { BridgeAddress.discovered(bad) }
+    }
+
+    @Test
+    fun `waits grow, stay within reason and respect the server`() {
+        val random = Random(1)
+        val minutes = listOf(1, 1, 5, 30, 120, 120)
+        for ((failures, expected) in minutes.withIndex()) repeat(50) {
+            val delay = BridgeBackoff.delayMs(failures, null, random)
+            assertTrue("$failures: $delay", delay in expected * 60_000L..expected * 72_000L)
+        }
+        assertEquals(9_000_000L, BridgeBackoff.delayMs(1, 9_000_000, random))
+        assertTrue(BridgeBackoff.delayMs(3, 1_000, random) >= 30 * 60_000L)
+    }
+}
+
 ==> app/src/test/java/com/github/kusl/myslots/core/ExportCodecTest.kt <==
 package com.github.kusl.myslots.core
 
 import java.util.Base64
 import java.util.Random
+import java.util.zip.CRC32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -6994,6 +9031,52 @@ class ExportCodecTest {
     }
 
     @Test
+    fun `a packed payload is the same bytes for the same spins and reads back`() {
+        val table = spins(700)
+        val order = (0 until table.size).shuffled(Random(2))
+        val shuffled = SpinTable.of(order.map(table::spin))
+        assertArrayEquals(ExportCodec.pack(table), ExportCodec.pack(shuffled))
+        assertSame(table, ExportCodec.unpack(ExportCodec.pack(shuffled)))
+        assertEquals(listOf(300, 300, 100), table.chunked(300).map { it.size })
+        assertSame(table, SpinTable.of(table.chunked(300).flatMap { part -> List(part.size, part::spin) }))
+    }
+
+    @Test
+    fun `the documented example packs to the documented bytes`() {
+        val spins = listOf(
+            Spin(SpinId.parse("019afe1e-80a6-702f-b6c9-2e86a126df22"), auto = false),
+            Spin(SpinId.parse("019afe1e-8bbe-7763-8935-4e470b23771d"), auto = true),
+            Spin(SpinId.parse("019afe1e-9831-75d4-bb49-6c2c5af2eda5"), auto = false),
+        )
+        val packed = ExportCodec.pack(SpinTable.of(spins))
+        assertEquals(EXAMPLE_HEX, packed.joinToString("") { "%02x".format(it) })
+        assertEquals(EXAMPLE_ID, BridgeProtocol.idOf(packed))
+    }
+
+    @Test
+    fun `hostile payloads are refused in plain words, never with a crash`() {
+        val packed = ExportCodec.pack(spins(40))
+        val random = Random(9)
+        repeat(20_000) {
+            val bad = packed.copyOf()
+            repeat(1 + random.nextInt(4)) { bad[3 + random.nextInt(bad.size - 7)] = random.nextInt(256).toByte() }
+            val crc = CRC32().apply { update(bad, 0, bad.size - 4) }.value
+            for (k in 0 until 4) bad[bad.size - 4 + k] = (crc ushr (24 - 8 * k)).toByte()
+            try {
+                ExportCodec.unpack(bad)
+            } catch (_: ExportException) {
+            }
+        }
+        val overflow = byteArrayOf('M'.code.toByte(), 'S'.code.toByte(), 1, 2, 1) + ByteArray(8) { -1 } + byteArrayOf(0x7F) + ByteArray(20)
+        val crc = CRC32().apply { update(overflow) }.value
+        try {
+            ExportCodec.unpack(overflow + ByteArray(4) { (crc ushr (24 - 8 * it)).toByte() })
+            fail("Expected a refusal")
+        } catch (_: ExportException) {
+        }
+    }
+
+    @Test
     fun `summary statistics of an import`() {
         val table = spins(10_000)
         val stats = SpinStatsBuilder.of(ExportCodec.decode(ExportCodec.encode(table)))
@@ -7003,6 +9086,11 @@ class ExportCodecTest {
         for (i in 0 until table.size) incremental += table.spin(i)
         assertEquals(incremental, stats)
         assertFalse(ExportCodec.looksLikeExport("myslotsv1"))
+    }
+
+    private companion object {
+        const val EXAMPLE_HEX = "4d530103a681faf0af339816f3184002fdb24ba1a849b7c89d8c9354e470b23771d5d4ed25b0b16bcbb69464166eb9"
+        const val EXAMPLE_ID = "088a16551f9a276cef7419f0a6f2822a761dbbdf32e870106bd9ba469cef0166"
     }
 }
 
@@ -7181,6 +9269,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -7217,6 +9306,8 @@ class SlotMachineTest {
         )
     }
 
+    private suspend fun awaitRecorded(count: Int) = withTimeout(5_000) { while (recorded.size < count) delay(5) }
+
     @After
     fun tearDown() = scope.cancel()
 
@@ -7229,6 +9320,7 @@ class SlotMachineTest {
         withTimeout(5_000) { m.state.first { it.spinning == null } }
         assertEquals(Reels("AAAAA"), m.state.value.showing)
         assertEquals(Outcome.FIVE_OF_A_KIND, m.state.value.last!!.outcome)
+        awaitRecorded(1)
         assertEquals(1, recorded.size)
         assertFalse(recorded.single().auto)
         assertTrue(m.press())
@@ -7241,6 +9333,7 @@ class SlotMachineTest {
         withTimeout(10_000) { m.state.first { it.autoRunSpins >= 5 && it.spinning == null } }
         m.setAutoSpin(false)
         withTimeout(5_000) { m.state.first { it.spinning == null } }
+        Thread.sleep(200)
         val count = recorded.size
         assertTrue(count >= 5)
         assertTrue(recorded.all { it.auto })
@@ -7255,6 +9348,7 @@ class SlotMachineTest {
         val m = machine(1, 2, 0) // AAAAB (four of a kind) first: a jackpot.
         m.setAutoSpin(true)
         withTimeout(5_000) { m.state.first { !it.autoSpin && it.spinning == null } }
+        awaitRecorded(1)
         assertEquals(1, recorded.size)
         assertEquals(Outcome.FOUR_OF_A_KIND, recorded.single().outcome)
     }
@@ -7512,10 +9606,85 @@ class SpinPlanTest {
     }
 }
 
+==> app/src/test/java/com/github/kusl/myslots/core/TestSpins.kt <==
+package com.github.kusl.myslots.core
+
+import java.util.Random
+
+object TestSpins {
+    const val T0 = 1_765_000_000_000L
+
+    fun spin(second: Long, reels: String, auto: Boolean = false): Spin {
+        var v = 0L
+        for (c in reels) v = v * Symbols.COUNT + Symbols.index(c)
+        return Spin(SpinId.of(T0 + second * 1000, second.toInt() and 0xFFF, v), auto)
+    }
+
+    fun many(n: Int, seed: Long = 7, start: Long = T0): List<Spin> {
+        val random = Random(seed)
+        var now = start
+        val factory = SpinIdFactory({ random.nextLong() }, { now })
+        return List(n) {
+            now += 2_500 + random.nextInt(1_500)
+            Spin(factory.next(), auto = random.nextInt(4) != 0)
+        }
+    }
+
+    fun table(vararg spins: Spin): SpinTable = SpinTable.of(spins.toList())
+}
+
+==> app/src/test/java/com/github/kusl/myslots/core/WorldTallyTest.kt <==
+package com.github.kusl.myslots.core
+
+import com.github.kusl.myslots.core.TestSpins.T0
+import com.github.kusl.myslots.core.TestSpins.spin
+import com.github.kusl.myslots.core.TestSpins.table
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class WorldTallyTest {
+
+    private fun WorldTally.counts() = buildMap { forEachCount { outcome, auto, spins -> put(outcome to auto, spins) } }
+
+    @Test
+    fun `spins are counted by outcome and by who pressed`() {
+        val tally = WorldTally(latestMs = T0 + 100_000, keep = 10)
+        tally.add(table(spin(1, "ABCED"), spin(2, "QX3Q9", auto = true), spin(3, "QQQXY"), spin(4, "ZZZZ9", auto = true), spin(5, "KQ3ZA")))
+        assertEquals(5, tally.added)
+        assertEquals(
+            mapOf(
+                (Outcome.NOTHING to false) to 2L, (Outcome.NOTHING to true) to 1L,
+                (Outcome.THREE_OF_A_KIND to false) to 1L, (Outcome.FOUR_OF_A_KIND to true) to 1L,
+            ),
+            tally.counts(),
+        )
+        assertEquals(setOf("QQQXY", "ZZZZ9"), tally.wins().map { it.reels.text }.toSet())
+    }
+
+    @Test
+    fun `spins from the future are left out`() {
+        val tally = WorldTally(latestMs = T0 + 10_000, keep = 10)
+        tally.add(table(spin(10, "77777"), spin(11, "88888")))
+        assertEquals(1 to 1, tally.added to tally.ignored)
+        assertEquals(listOf("77777"), tally.wins().map { it.reels.text })
+    }
+
+    @Test
+    fun `only the newest winners of each kind are kept`() {
+        val tally = WorldTally(latestMs = Long.MAX_VALUE, keep = 3)
+        for (second in (1L..40L).shuffled(java.util.Random(3))) tally.add(table(spin(second, "QQQQQ"), spin(second + 100, "QQQXY")))
+        assertEquals(80, tally.added)
+        val (jackpots, wins) = tally.wins().partition { it.outcome.isJackpot }
+        assertEquals(listOf(40L, 39L, 38L), jackpots.map { (it.atMillis - T0) / 1000 })
+        assertEquals(listOf(140L, 139L, 138L), wins.map { (it.atMillis - T0) / 1000 })
+    }
+}
+
 ==> app/src/test/java/com/github/kusl/myslots/data/SettingsTest.kt <==
 package com.github.kusl.myslots.data
 
 import com.github.kusl.myslots.core.SpinSpeed
+import com.github.kusl.myslots.share.ShareConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7544,11 +9713,209 @@ class SettingsTest {
     }
 
     @Test
+    fun `sharing is off until it is turned on, also in files from before it existed`() {
+        val old = StoreJson.decodeFromString(Settings.serializer(), """{"sound":true,"volume":80,"askedForNotifications":true}""")
+        assertEquals(ShareConfig(on = false, server = ""), old.shareConfig)
+        assertEquals(ShareConfig(on = true, server = "https://slots.example"), old.copy(shareSpins = true, shareServer = "https://slots.example").shareConfig)
+    }
+
+    @Test
     fun `machine options follow the settings`() {
         val options = Settings(speed = SpinSpeed.FAST, autoSpinInBackground = false, stopAutoOnJackpot = true).machineOptions
         assertEquals(SpinSpeed.FAST, options.speed)
         assertFalse(options.autoSpinInBackground)
         assertTrue(options.stopAutoOnJackpot)
+    }
+}
+
+==> app/src/test/java/com/github/kusl/myslots/data/ShareStoreTest.kt <==
+package com.github.kusl.myslots.data
+
+import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import com.github.kusl.myslots.core.BridgeClient
+import com.github.kusl.myslots.core.Outcome
+import com.github.kusl.myslots.core.Spin
+import com.github.kusl.myslots.core.SpinTable
+import com.github.kusl.myslots.core.TestSpins
+import com.github.kusl.myslots.core.TestSpins.T0
+import com.github.kusl.myslots.core.TestSpins.spin
+import com.github.kusl.myslots.core.WorldTally
+import com.github.kusl.myslots.share.FakeBridge
+import com.github.kusl.myslots.share.Restart
+import com.github.kusl.myslots.share.Server
+import com.github.kusl.myslots.share.ShareLedger
+import com.github.kusl.myslots.share.ShareMark
+import com.github.kusl.myslots.share.ShareOutcome
+import com.github.kusl.myslots.share.ShareSync
+import com.github.kusl.myslots.share.SharedPage
+import java.net.URI
+import java.util.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [35])
+class ShareStoreTest {
+    private val app: Application get() = RuntimeEnvironment.getApplication()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private lateinit var store: SpinStore
+    private lateinit var shared: ShareStore
+
+    @Before
+    fun setUp() {
+        app.deleteDatabase(SpinStore.NAME)
+        open()
+    }
+
+    @After
+    fun tearDown() {
+        store.close()
+        scope.cancel()
+    }
+
+    private fun open() {
+        store = SpinStore(app, scope)
+        shared = ShareStore(store, scope)
+    }
+
+    private fun page(epoch: String, cursor: String, restart: Restart, vararg batches: List<Spin>): SharedPage {
+        val tables = batches.map { SpinTable.of(it) }
+        val tally = WorldTally(latestMs = Long.MAX_VALUE, keep = ShareSync.KEEP_WINS)
+        tables.forEach(tally::add)
+        return SharedPage(ShareMark(epoch, cursor, T0), restart, tables, tally)
+    }
+
+    @Test
+    fun `a version 1 database keeps every spin and gains what sharing needs`() = runBlocking<Unit> {
+        val spins = TestSpins.many(50)
+        val file = app.getDatabasePath(SpinStore.NAME).apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.execSQL(
+                "CREATE TABLE spins (seq INTEGER PRIMARY KEY, id_hi INTEGER NOT NULL, id_lo INTEGER NOT NULL, at INTEGER NOT NULL, " +
+                    "reels TEXT NOT NULL, outcome INTEGER NOT NULL, tier INTEGER NOT NULL, auto INTEGER NOT NULL, UNIQUE (id_hi, id_lo))",
+            )
+            db.execSQL("CREATE INDEX spins_time ON spins (at, seq)")
+            db.execSQL("CREATE INDEX spins_tier ON spins (tier, at, seq)")
+            for (s in spins) {
+                db.execSQL(
+                    "INSERT INTO spins (id_hi, id_lo, at, reels, outcome, tier, auto) VALUES (${s.id.msb}, ${s.id.lsb}, ${s.atMillis}, '${s.reels}', " +
+                        "${s.outcome.code}, ${s.outcome.tier.ordinal}, ${if (s.auto) 1 else 0})",
+                )
+            }
+            db.version = 1
+        }
+        assertEquals(spins, store.page(HistoryFilter.ALL, null, 100).reversed())
+        assertEquals(50L, shared.unsentCount())
+        store.record(spin(1, "QQQQQ"))
+        assertEquals(51L, shared.unsentCount())
+    }
+
+    @Test
+    fun `unsent spins come oldest first and are sent once`() = runBlocking<Unit> {
+        val spins = TestSpins.many(30)
+        store.import(SpinTable.of(spins.shuffled(Random(1))))
+        val first = shared.unsent(20)
+        assertEquals(spins.take(20).map { it.id }, List(first.size) { first.spins.id(it) })
+        assertEquals(spins.take(20).map { it.auto }, first.spins.auto.toList())
+        store.record(spin(0, "ABCED"))
+        shared.markSent(first)
+        assertEquals(11L, shared.unsentCount())
+        assertEquals(11, shared.unsent(100).size)
+    }
+
+    @Test
+    fun `a stored page counts everyone, marks this phone's spins and moves the cursor together`() = runBlocking<Unit> {
+        val mine = listOf(spin(1, "QQQXY"), spin(2, "ABCED", auto = true), spin(3, "KQ3ZA"))
+        val hers = listOf(spin(4, "ZZZZ9"), spin(5, "ACEGZ", auto = true))
+        mine.forEach { store.record(it) }
+        assertNull(shared.mark())
+        shared.store(page("e", "c1", Restart.EVERYTHING, mine.take(2), hers))
+        assertEquals(ShareMark("e", "c1", T0), shared.mark())
+        assertEquals(1L, shared.unsentCount())
+        val world = shared.world.first { it != null }!!
+        assertEquals(4L to 2L, world.stats.total to world.stats.auto)
+        assertEquals(1L, world.stats.count(Outcome.FOUR_OF_A_KIND))
+        assertEquals(listOf("ZZZZ9" to false), world.jackpots.map { it.spin.reels.text to it.mine })
+        assertEquals(listOf("ACEGZ" to false, "QQQXY" to true), world.wins.map { it.spin.reels.text to it.mine })
+        assertEquals(hers[1], shared.find(hers[1].id))
+        assertNull(shared.find(mine[1].id))
+    }
+
+    @Test
+    fun `starting over clears what it should and nothing else`() = runBlocking<Unit> {
+        val mine = listOf(spin(1, "QQQXY"), spin(2, "77777"))
+        mine.forEach { store.record(it) }
+        shared.store(page("e", "c1", Restart.EVERYTHING, mine))
+        shared.store(page("e", "c2", Restart.NONE, listOf(spin(9, "ZZZZ9"))))
+        assertEquals(3L, shared.world.value!!.stats.total)
+        shared.store(page("e", "c3", Restart.WORLD, listOf(spin(9, "ZZZZ9"))))
+        assertEquals(1L, shared.world.value!!.stats.total)
+        assertEquals(0L, shared.unsentCount())
+        shared.store(page("f", "c1", Restart.EVERYTHING, mine.take(1)))
+        assertEquals(listOf("QQQXY"), shared.world.value!!.wins.map { it.spin.reels.text })
+        assertTrue(shared.world.value!!.jackpots.isEmpty())
+        assertEquals(1L, shared.unsentCount())
+        assertEquals(2, store.page(HistoryFilter.ALL, null, 10).size)
+    }
+
+    @Test
+    fun `only the newest winners stay, while the counts keep everything`() = runBlocking<Unit> {
+        for (part in (1L..450L).map { spin(it, "QQQXY") }.chunked(150)) shared.store(page("e", "c", Restart.NONE, part))
+        assertEquals(450L, shared.world.value!!.stats.wins)
+        assertEquals(ShareStore.SHOWN, shared.world.value!!.wins.size)
+        assertEquals(T0 + 450_000, shared.world.value!!.wins.first().spin.atMillis)
+        assertNull(shared.find(spin(250, "QQQXY").id))
+        assertEquals(spin(251, "QQQXY"), shared.find(spin(251, "QQQXY").id))
+    }
+
+    @Test
+    fun `values and progress survive a restart`() = runBlocking<Unit> {
+        shared.put(ShareLedger.ADDRESS to "https://one.example", ShareLedger.ETAG to "\"1\"")
+        shared.put(ShareLedger.ETAG to null)
+        shared.store(page("e", "c1", Restart.EVERYTHING, listOf(spin(1, "77777"))))
+        store.close()
+        open()
+        shared.start()
+        assertEquals("https://one.example", shared.get(ShareLedger.ADDRESS))
+        assertNull(shared.get(ShareLedger.ETAG))
+        assertEquals("c1", shared.mark()!!.cursor)
+        assertEquals("77777", shared.world.first { it != null }!!.jackpots.single().spin.reels.text)
+    }
+
+    @Test
+    fun `a whole sync through the real database sends all, counts all and then rests`() = runBlocking<Unit> {
+        val bridge = FakeBridge()
+        val mine = TestSpins.many(2_500, seed = 1)
+        val hers = TestSpins.many(1_500, seed = 2)
+        store.import(SpinTable.of(mine))
+        bridge.add(SpinTable.of(hers))
+        bridge.add(SpinTable.of(mine.take(500)))
+        suspend fun sync(): ShareOutcome {
+            val client = BridgeClient(URI("https://one.example"), bridge)
+            return ShareSync(shared, ShareSync.Limits(spinsPerRecord = 600, recordsPerPush = 2)) { T0 + 365L * 24 * 60 * 60_000 }.run(Server(client, client.info()))
+        }
+        assertEquals(ShareOutcome(sent = 2_000, received = 4_000), sync())
+        assertEquals((mine + hers).map { it.id }.toSet(), bridge.spins().toSet())
+        assertEquals(4_000, bridge.spins().size)
+        assertEquals(4_000L, shared.world.value!!.stats.total)
+        assertEquals((mine + hers).count { it.outcome.isWin }.toLong(), shared.world.value!!.stats.wins)
+        assertEquals(ShareOutcome(), sync())
+        assertEquals(2_500, store.exportAll().size)
     }
 }
 
@@ -7727,6 +10094,1079 @@ class SynthTest {
     }
 }
 
+==> app/src/test/java/com/github/kusl/myslots/share/FakeBridge.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.AnswerTooLargeException
+import com.github.kusl.myslots.core.BridgeProtocol
+import com.github.kusl.myslots.core.BridgeRequest
+import com.github.kusl.myslots.core.BridgeResponse
+import com.github.kusl.myslots.core.BridgeTransport
+import com.github.kusl.myslots.core.ExportCodec
+import com.github.kusl.myslots.core.SpinId
+import com.github.kusl.myslots.core.SpinTable
+import java.net.URLDecoder
+import java.util.UUID
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+class FakeBridge(var maxRecordBytes: Int = 131_072) : BridgeTransport {
+    class Stored(val seq: Long, val id: String, val data: ByteArray)
+
+    var epoch: String = UUID.randomUUID().toString()
+    var lastSeq = 0L
+    var open = true
+    var maxPushRecords = 500
+    var maxPullRecords = 500
+    var maxRequestBytes = 16 * 1024 * 1024
+    var maxPullBytes = 8 * 1024 * 1024
+    val records = ArrayList<Stored>()
+    val removed = HashSet<String>()
+    val requests = ArrayList<String>()
+    var before: (BridgeRequest) -> BridgeResponse? = { null }
+
+    fun add(data: ByteArray, id: String = BridgeProtocol.idOf(data)) {
+        records += Stored(++lastSeq, id, data)
+    }
+
+    fun add(table: SpinTable) = add(ExportCodec.pack(table))
+
+    fun restart() {
+        epoch = UUID.randomUUID().toString()
+        records.clear()
+        lastSeq = 0
+    }
+
+    fun count(prefix: String) = requests.count { it.startsWith(prefix) }
+
+    fun spins(): List<SpinId> = records.map { ExportCodec.unpack(it.data) }.flatMap { table -> List(table.size, table::id) }
+
+    override fun send(request: BridgeRequest): BridgeResponse {
+        requests += "${request.method} ${request.url.rawPath}${request.url.rawQuery?.let { "?$it" }.orEmpty()}"
+        val answer = before(request) ?: answer(request)
+        if (answer.body.size > request.maxBytes) throw AnswerTooLargeException(request.maxBytes)
+        return answer
+    }
+
+    private fun cursor(seq: Long = lastSeq) = epoch.replace("-", "") + "." + seq
+
+    private fun answer(request: BridgeRequest): BridgeResponse = when {
+        request.url.path == "/bridge/v1" -> json(200, info())
+        request.url.path != "/bridge/v1/myslots/spins/records" || !open -> error(404, "unknown_channel")
+        request.method == "POST" -> push(request.body!!)
+        else -> pull(query(request.url.rawQuery.orEmpty()))
+    }
+
+    private fun info(): String {
+        val spins = """{"app":"myslots","channel":"spins","description":"d","epoch":"$epoch","cursor":"${cursor()}","records":${records.size},
+            "usedBytes":0,"capacityBytes":268435456,"maxRecordBytes":$maxRecordBytes}"""
+        val notes = """{"app":"mesh-notes","channel":"records","description":"d","epoch":"n","cursor":"n.1","records":1,"usedBytes":0,"capacityBytes":1,"maxRecordBytes":1}"""
+        return """{"protocol":"opaque-record-bridge","version":1,"server":"fake","source":"x","guide":"/bridge/client.md","openApi":"/bridge/openapi.json",
+            "limits":{"maxRequestBytes":$maxRequestBytes,"maxPushRecords":$maxPushRecords,"maxPullRecords":$maxPullRecords,"defaultPullRecords":200,
+            "maxPullBytes":$maxPullBytes,"uploadBytesPerClient":1,"uploadBytesPerClientPerHour":1},"channels":[${if (open) "$notes,$spins" else notes}]}"""
+    }
+
+    private fun pull(query: Map<String, String>): BridgeResponse {
+        val after = query["after"]
+        val seq = after?.takeIf { it.substringBefore('.') == epoch.replace("-", "") }?.substringAfter('.')?.toLongOrNull()?.takeIf { it <= lastSeq }
+        val page = ArrayList<Stored>()
+        var bytes = 0
+        for (record in records.filter { it.seq > (seq ?: 0) }.take(minOf(query.getValue("limit").toInt(), maxPullRecords))) {
+            bytes += record.data.size
+            if (page.isNotEmpty() && bytes > maxPullBytes) break
+            page += record
+        }
+        val end = page.lastOrNull()?.seq ?: lastSeq
+        val items = page.joinToString(",") { """{"id":"${it.id}","data":"${BridgeProtocol.encodeData(it.data)}"}""" }
+        return json(200, """{"epoch":"$epoch","reset":${after != null && seq == null},"records":[$items],"cursor":"${cursor(end)}","more":${end < lastSeq}}""")
+    }
+
+    private fun push(body: ByteArray): BridgeResponse {
+        if (body.size > maxRequestBytes) return error(413, "request_too_large")
+        val batch = Json.parseToJsonElement(body.decodeToString()).jsonObject.getValue("records").jsonArray.map { BridgeProtocol.decodeData(it.jsonPrimitive.content)!! }
+        if (batch.size > maxPushRecords) return error(413, "too_many_records")
+        val results = batch.joinToString(",") { data ->
+            val id = BridgeProtocol.idOf(data)
+            val status = when {
+                data.isEmpty() -> "empty"
+                data.size > maxRecordBytes -> "too_large"
+                id in removed -> "removed"
+                records.any { it.id == id } -> "known"
+                else -> "stored".also { add(data) }
+            }
+            """{"id":"$id","status":"$status"}"""
+        }
+        return json(200, """{"epoch":"$epoch","results":[$results]}""")
+    }
+
+    private fun query(raw: String): Map<String, String> =
+        raw.split('&').filter { it.isNotEmpty() }.associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+
+    companion object {
+        fun json(status: Int, text: String, headers: Map<String, String> = emptyMap()) =
+            BridgeResponse(status, mapOf("content-type" to "application/json; charset=utf-8") + headers, text.encodeToByteArray())
+
+        fun error(status: Int, code: String) = json(status, """{"error":"$code","message":"m"}""")
+
+        fun html(status: Int, headers: Map<String, String> = emptyMap()) =
+            BridgeResponse(status, mapOf("content-type" to "text/html") + headers, "<!DOCTYPE html><html><body>Hello</body></html>".encodeToByteArray())
+    }
+}
+
+==> app/src/test/java/com/github/kusl/myslots/share/HttpsTransportTest.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.AnswerTooLargeException
+import com.github.kusl.myslots.core.BridgeRequest
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
+import java.net.URI
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class HttpsTransportTest {
+    private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+    private val received = CopyOnWriteArrayList<String>()
+    private var answer: (String) -> ByteArray = { http("200 OK", "ok") }
+    private val base = URI("http://127.0.0.1:${server.localPort}")
+
+    init {
+        thread(isDaemon = true) {
+            while (!server.isClosed) {
+                val socket = try {
+                    server.accept()
+                } catch (_: IOException) {
+                    return@thread
+                }
+                thread(isDaemon = true) {
+                    socket.use {
+                        val request = readRequest(it.getInputStream())
+                        if (request.isNotEmpty()) {
+                            received += request
+                            it.getOutputStream().write(answer(request))
+                            it.getOutputStream().flush()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @After
+    fun tearDown() {
+        server.close()
+    }
+
+    private fun readRequest(input: InputStream): String {
+        val out = ByteArrayOutputStream()
+        while (true) {
+            val b = input.read()
+            if (b < 0) return out.toString("ISO-8859-1")
+            out.write(b)
+            val text = out.toString("ISO-8859-1")
+            val end = text.indexOf("\r\n\r\n")
+            if (end < 0) continue
+            val length = Regex("(?i)content-length: (\\d+)").find(text)?.groupValues?.get(1)?.toInt() ?: 0
+            if (text.length >= end + 4 + length) return text
+        }
+    }
+
+    private fun http(status: String, body: String, vararg headers: String) =
+        ("HTTP/1.1 $status\r\nContent-Length: ${body.length}\r\nConnection: close\r\n" + headers.joinToString("") { "$it\r\n" } + "\r\n" + body)
+            .toByteArray(Charsets.ISO_8859_1)
+
+    private fun transport(readTimeoutMs: Int = 5_000) = HttpsTransport(
+        publicOnly = false,
+        connectTimeoutMs = 5_000,
+        readTimeoutMs = readTimeoutMs,
+        answerTimeoutMs = 5_000,
+        connect = { it.toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection },
+    )
+
+    private fun get(maxBytes: Int = 1_000) = BridgeRequest("GET", URI("$base/x"), maxBytes)
+
+    @Test
+    fun `requests carry what the bridge needs and answers come back whole`() {
+        answer = { http("200 OK", "hello", "ETag: W/\"abc\"") }
+        val result = transport().send(BridgeRequest("POST", URI("$base/p?a=1"), 100, body = "{}".encodeToByteArray(), headers = mapOf("If-None-Match" to "\"1\"")))
+        assertEquals(200 to "hello", result.status to result.body.decodeToString())
+        assertEquals("W/\"abc\"", result.headers["etag"])
+        val request = received.single()
+        assertTrue(request, request.startsWith("POST /p?a=1 HTTP/1.1\r\n") && request.endsWith("\r\n\r\n{}"))
+        for (header in listOf("Accept: application/json", "Content-Type: application/json", "User-Agent: MySlots (+https://github.com/kusl/myslots)", "If-None-Match: \"1\"")) {
+            assertTrue(header, request.contains(header + "\r\n"))
+        }
+    }
+
+    @Test
+    fun `chunked answers, as tunnels send them, are read`() {
+        answer = { "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n".encodeToByteArray() }
+        assertEquals("abcde", transport().send(get()).body.decodeToString())
+    }
+
+    @Test
+    fun `errors keep their status, headers and body, and redirects are not followed`() {
+        answer = { http("429 Too Many Requests", "Too many requests.", "Retry-After: 7") }
+        val busy = transport().send(get())
+        assertEquals(Triple(429, "7", "Too many requests."), Triple(busy.status, busy.headers["retry-after"], busy.body.decodeToString()))
+        answer = { http("530 ", "x".repeat(40_000)) }
+        assertEquals(530 to 16 * 1024, transport().send(get()).let { it.status to it.body.size })
+        answer = { http("302 Found", "", "Location: $base/elsewhere") }
+        assertEquals("$base/elsewhere", transport().send(get()).location)
+        assertEquals(3, received.size)
+        answer = { http("304 Not Modified", "") }
+        assertEquals(304, transport().send(get()).status)
+    }
+
+    @Test
+    fun `an answer over the limit is refused, a cut-off or silent one fails`() {
+        answer = { http("200 OK", "x".repeat(1_001)) }
+        try {
+            transport().send(get())
+            fail("Expected a refusal")
+        } catch (_: AnswerTooLargeException) {
+        }
+        answer = { "HTTP/1.1 200 OK\r\nContent-Length: 50\r\nConnection: close\r\n\r\nshort".encodeToByteArray() }
+        try {
+            assertFalse(transport().send(get()).body.size == 50)
+        } catch (_: IOException) {
+        }
+        answer = {
+            Thread.sleep(2_000)
+            http("200 OK", "late")
+        }
+        try {
+            transport(readTimeoutMs = 200).send(get())
+            fail("Expected a timeout")
+        } catch (_: SocketTimeoutException) {
+        }
+    }
+
+    @Test
+    fun `only public addresses are allowed for a discovered server`() {
+        for (bad in listOf("0.0.0.0", "0.1.2.3", "10.1.2.3", "100.64.0.1", "127.0.0.1", "169.254.169.254", "172.16.0.1", "192.168.1.1", "224.0.0.1", "255.255.255.255", "::", "::1", "fe80::1", "fec0::1", "fc00::1", "fd12::1", "ff02::1", "::ffff:10.0.0.1")) {
+            assertFalse(bad, PublicAddresses.allows(InetAddress.getByName(bad)))
+        }
+        for (good in listOf("104.16.230.132", "100.63.0.1", "100.128.0.1", "172.32.0.1", "2606:4700::6810:e684", "::ffff:104.16.230.132")) {
+            assertTrue(good, PublicAddresses.allows(InetAddress.getByName(good)))
+        }
+    }
+
+    @Test
+    fun `a discovered server on a private address is never spoken to, and plain http never used`() {
+        try {
+            HttpsTransport(publicOnly = true, connectTimeoutMs = 2_000).send(BridgeRequest("GET", URI("https://127.0.0.1:${server.localPort}/"), 10))
+            fail("Expected a refusal")
+        } catch (e: IOException) {
+            assertTrue(e.message, "private address" in e.message.orEmpty())
+        }
+        try {
+            HttpsTransport(publicOnly = false).send(BridgeRequest("GET", URI("$base/"), 10))
+            fail("Expected a refusal")
+        } catch (e: IOException) {
+            assertEquals("Only https:// is used", e.message)
+        }
+        Thread.sleep(100)
+        assertTrue(received.toString(), received.isEmpty())
+    }
+}
+
+==> app/src/test/java/com/github/kusl/myslots/share/MemoryLedger.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.Outcome
+import com.github.kusl.myslots.core.Spin
+import com.github.kusl.myslots.core.SpinId
+import com.github.kusl.myslots.core.SpinTable
+import java.util.TreeMap
+
+class MemoryLedger(spins: List<Spin> = emptyList()) : ShareLedger {
+    private val lock = Any()
+    private val state = HashMap<String, String>()
+    private val mine = TreeMap<SpinId, Spin>()
+    private val sent = HashSet<SpinId>()
+    private var mark: ShareMark? = null
+
+    val totals = HashMap<Pair<Outcome, Boolean>, Long>()
+    val wins = LinkedHashSet<Spin>()
+    val pages = ArrayList<SharedPage>()
+    var onStore: () -> Unit = {}
+
+    init {
+        spins.forEach(::record)
+    }
+
+    val seen: Long get() = totals.values.sum()
+
+    fun record(spin: Spin) = synchronized(lock) { mine[spin.id] = spin }
+
+    override suspend fun get(name: String): String? = synchronized(lock) { state[name] }
+
+    override suspend fun put(vararg values: Pair<String, String?>) = synchronized(lock) {
+        for ((name, value) in values) if (value == null) state -= name else state[name] = value
+    }
+
+    override suspend fun mark(): ShareMark? = synchronized(lock) { mark }
+
+    override suspend fun store(page: SharedPage) = synchronized(lock) {
+        onStore()
+        if (page.restart == Restart.EVERYTHING) sent.clear()
+        if (page.restart != Restart.NONE) {
+            totals.clear()
+            wins.clear()
+        }
+        for (batch in page.batches) for (i in 0 until batch.size) if (batch.id(i) in mine) sent += batch.id(i)
+        page.tally.forEachCount { outcome, auto, spins -> totals.merge(outcome to auto, spins, Long::plus) }
+        wins += page.tally.wins()
+        mark = page.mark
+        pages += page
+    }
+
+    override suspend fun unsent(limit: Int): UnsentSpins = synchronized(lock) {
+        val left = mine.values.filter { it.id !in sent }.take(limit)
+        UnsentSpins(LongArray(left.size) { it.toLong() }, SpinTable.of(left))
+    }
+
+    override suspend fun unsentCount(): Long = synchronized(lock) { mine.keys.count { it !in sent }.toLong() }
+
+    override suspend fun markSent(spins: UnsentSpins) = synchronized(lock) {
+        for (i in 0 until spins.size) sent += spins.spins.id(i)
+    }
+}
+
+==> app/src/test/java/com/github/kusl/myslots/share/ServerFinderTest.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.BridgeException
+import com.github.kusl.myslots.core.BridgeProblem
+import com.github.kusl.myslots.core.BridgeRequest
+import com.github.kusl.myslots.core.BridgeResponse
+import com.github.kusl.myslots.core.BridgeTransport
+import com.github.kusl.myslots.core.TestSpins
+import java.net.UnknownHostException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ServerFinderTest {
+    private val hour = 60 * 60_000L
+    private val hosts = HashMap<String, BridgeTransport>()
+    private val asked = ArrayList<BridgeRequest>()
+    private val direct = ArrayList<String>()
+    private var github: (BridgeRequest) -> BridgeResponse = { throw UnknownHostException("api.github.com") }
+    private var now = TestSpins.T0
+    private val ledger = MemoryLedger()
+    private val finder = ServerFinder(
+        ledger,
+        guarded = { request ->
+            if (request.url.host == "api.github.com") {
+                asked += request
+                github(request)
+            } else {
+                (hosts[request.url.host] ?: throw UnknownHostException(request.url.host)).send(request)
+            }
+        },
+        direct = { request ->
+            direct += request.url.toString()
+            (hosts[request.url.host] ?: throw UnknownHostException(request.url.host)).send(request)
+        },
+        clock = { now },
+    )
+
+    private fun names(homepage: String?, etag: String = "\"1\"") {
+        val value = if (homepage == null) "null" else "\"$homepage\""
+        github = { request ->
+            if (request.headers["If-None-Match"] == etag) {
+                BridgeResponse(304, emptyMap(), ByteArray(0))
+            } else {
+                FakeBridge.json(200, """{"name":"myblazorplayground","homepage":$value}""", mapOf("etag" to etag))
+            }
+        }
+    }
+
+    private suspend fun problem(custom: String = "", again: Boolean = false): BridgeProblem {
+        try {
+            finder.open(custom, again)
+        } catch (e: BridgeException) {
+            return e.problem
+        }
+        throw AssertionError("Expected no server")
+    }
+
+    @Test
+    fun `the default server is found through GitHub without a token and then remembered for a day`() = runBlocking<Unit> {
+        hosts["one.example"] = FakeBridge()
+        names("https://one.example/")
+        assertEquals("https://one.example", finder.open("", false).address)
+        assertEquals("https://api.github.com/repos/kusl/myblazorplayground", asked.single().url.toString())
+        assertEquals("application/vnd.github+json", asked.single().accept)
+        assertEquals(emptyMap<String, String>(), asked.single().headers)
+        now += 23 * hour
+        finder.open("", false)
+        assertEquals(1, asked.size)
+        now += hour
+        finder.open("", false)
+        assertEquals(2, asked.size)
+        assertEquals("\"1\"", asked.last().headers["If-None-Match"])
+        assertTrue(direct.isEmpty())
+    }
+
+    @Test
+    fun `when the tunnel moves the new address is found right away, but GitHub is asked at most hourly`() = runBlocking<Unit> {
+        hosts["one.example"] = FakeBridge()
+        names("https://one.example")
+        finder.open("", false)
+        hosts.remove("one.example")
+        now += 2 * hour
+        assertEquals(BridgeProblem.AWAY, problem())
+        assertEquals(2, asked.size)
+        hosts["two.example"] = FakeBridge()
+        names("https://two.example", etag = "\"2\"")
+        now += 10 * 60_000
+        assertEquals(BridgeProblem.AWAY, problem())
+        assertEquals(2, asked.size)
+        now += hour
+        assertEquals("https://two.example", finder.open("", false).address)
+        assertEquals("https://two.example", ledger.get(ShareLedger.ADDRESS))
+        assertEquals(3, asked.size)
+    }
+
+    @Test
+    fun `a new address must prove itself, and the old one stays until then`() = runBlocking<Unit> {
+        hosts["one.example"] = FakeBridge()
+        names("https://one.example")
+        finder.open("", false)
+        hosts["parked.example"] = BridgeTransport { FakeBridge.html(200) }
+        names("https://parked.example", etag = "\"2\"")
+        now += 25 * hour
+        assertEquals("https://one.example", finder.open("", false).address)
+        assertEquals("https://one.example", ledger.get(ShareLedger.ADDRESS))
+        hosts["parked.example"] = FakeBridge()
+        hosts.remove("one.example")
+        assertEquals("https://parked.example", finder.open("", false).address)
+        assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun `GitHub being away, refusing or naming nothing useful never loses a working address`() = runBlocking<Unit> {
+        hosts["one.example"] = FakeBridge()
+        names("https://one.example")
+        finder.open("", false)
+        val bad = listOf<(BridgeRequest) -> BridgeResponse>(
+            { throw UnknownHostException("api.github.com") },
+            { FakeBridge.json(403, """{"message":"API rate limit exceeded"}""") },
+            { FakeBridge.html(502) },
+            { FakeBridge.html(200) },
+            { FakeBridge.json(200, """{"homepage":null}""") },
+            { FakeBridge.json(200, """{"homepage":"http://one.example"}""") },
+            { FakeBridge.json(200, """{"homepage":"https://me:pw@one.example"}""") },
+            { FakeBridge.json(200, """{"homepage":"https://one.example:8443"}""") },
+            { BridgeResponse(301, mapOf("location" to it.url.toString()), ByteArray(0)) },
+        )
+        for (answer in bad) {
+            github = answer
+            now += 25 * hour
+            assertEquals("https://one.example", finder.open("", false).address)
+        }
+    }
+
+    @Test
+    fun `with no address at all the reason is plain and GitHub isn't pestered`() = runBlocking<Unit> {
+        assertEquals(BridgeProblem.NO_ADDRESS, problem())
+        assertNull(ledger.get(ShareLedger.LOOKED_AT))
+        names(null)
+        assertEquals(BridgeProblem.NO_ADDRESS, problem())
+        assertEquals(BridgeProblem.NO_ADDRESS, problem())
+        assertEquals(2, asked.size)
+        hosts["one.example"] = FakeBridge()
+        names("https://one.example", etag = "\"2\"")
+        now += 30_000
+        assertEquals(BridgeProblem.NO_ADDRESS, problem(again = true))
+        now += 30_000
+        assertEquals("https://one.example", finder.open("", true).address)
+        assertEquals(3, asked.size)
+    }
+
+    @Test
+    fun `a renamed repository is followed and a busy server is waited for`() = runBlocking<Unit> {
+        hosts["one.example"] = FakeBridge()
+        github = {
+            if (it.url.path == "/repositories/7") {
+                FakeBridge.json(200, """{"homepage":"https://one.example"}""")
+            } else {
+                BridgeResponse(301, mapOf("location" to "https://api.github.com/repositories/7"), ByteArray(0))
+            }
+        }
+        assertEquals("https://one.example", finder.open("", false).address)
+        val before = asked.size
+        hosts["one.example"] = BridgeTransport { FakeBridge.html(429, mapOf("retry-after" to "9")) }
+        now += 2 * hour
+        assertEquals(BridgeProblem.BUSY, problem())
+        assertEquals(before, asked.size)
+    }
+
+    @Test
+    fun `a chosen server wins, GitHub isn't asked and the default stays known`() = runBlocking<Unit> {
+        hosts["one.example"] = FakeBridge()
+        names("https://one.example")
+        finder.open("", false)
+        assertEquals(BridgeProblem.AWAY, problem("https://mine.example:8443"))
+        hosts["mine.example"] = FakeBridge()
+        now += 48 * hour
+        assertEquals("https://mine.example:8443", finder.open("mine.example:8443", true).address)
+        assertEquals("https://mine.example:8443/bridge/v1", direct.last())
+        assertEquals(1, asked.size)
+        assertEquals("https://one.example", ledger.get(ShareLedger.ADDRESS))
+        assertEquals(BridgeProblem.NO_ADDRESS, problem("http://mine.example"))
+    }
+}
+
+==> app/src/test/java/com/github/kusl/myslots/share/ShareControllerTest.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.BridgeClient
+import com.github.kusl.myslots.core.BridgeException
+import com.github.kusl.myslots.core.BridgeInfo
+import com.github.kusl.myslots.core.BridgeProblem
+import com.github.kusl.myslots.core.TestSpins
+import java.net.URI
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ShareControllerTest {
+    private val on = ShareConfig(on = true)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val config = MutableStateFlow(ShareConfig())
+    private val changes = MutableStateFlow(0L)
+    private val opened = CopyOnWriteArrayList<Pair<String, Boolean>>()
+    private val runs = AtomicInteger()
+    private val jobs = AtomicInteger()
+    private val skipped = AtomicLong()
+    private val ledger = MemoryLedger()
+    @Volatile private var online = true
+    @Volatile private var work: suspend () -> Unit = {}
+    private val controller = ShareController(
+        ledger = ledger,
+        config = config,
+        changes = changes,
+        open = { custom, again ->
+            opened += custom to again
+            Server(BridgeClient(URI(custom.ifBlank { "https://found.example" })) { error("unused") }, BridgeInfo("p", 1))
+        },
+        sync = {
+            runs.incrementAndGet()
+            work()
+        },
+        isOnline = { online },
+        scheduleJob = { jobs.incrementAndGet() },
+        scope = scope,
+        uptime = { System.nanoTime() / 1_000_000 + skipped.get() },
+        timing = ShareController.Timing(flushGapMs = 1),
+    )
+
+    @After
+    fun tearDown() = runBlocking {
+        scope.coroutineContext[Job]!!.let {
+            it.cancel()
+            it.join()
+        }
+    }
+
+    private suspend fun eventually(what: String, condition: (ShareState) -> Boolean) = try {
+        withTimeout(5_000) { while (!condition(controller.state.value)) delay(5) }
+    } catch (e: TimeoutCancellationException) {
+        throw AssertionError("$what never happened: ${controller.state.value}, $runs runs", e)
+    }
+
+    private fun spin(second: Long) {
+        ledger.record(TestSpins.spin(second, "KQ3ZA"))
+        changes.update { it + 1 }
+    }
+
+    private suspend fun sendEverything() = ledger.markSent(ledger.unsent(1_000))
+
+    @Test
+    fun `nothing at all happens until sharing is turned on`() = runBlocking<Unit> {
+        controller.start()
+        controller.setVisible(true)
+        spin(1)
+        controller.syncNow()
+        controller.findServer()
+        controller.networkReturned()
+        delay(200)
+        controller.setVisible(false)
+        delay(100)
+        assertEquals(0, runs.get() + opened.size + jobs.get())
+        config.value = on
+        eventually("the first sync") { it.lastSyncMs != null }
+        assertEquals("" to false, opened.first())
+        assertEquals("https://found.example", controller.state.value.address)
+        assertEquals(controller.state.value.lastSyncMs.toString(), ledger.get(ShareLedger.LAST_SYNC))
+    }
+
+    @Test
+    fun `new spins are counted at once and sent with the next periodic sync`() = runBlocking<Unit> {
+        work = { sendEverything() }
+        config.value = on
+        controller.start()
+        controller.setVisible(true)
+        eventually("the first sync") { it.lastSyncMs != null && !it.syncing }
+        spin(1)
+        eventually("the count") { it.waiting == 1L }
+        skipped.addAndGet(4 * 60_000)
+        controller.setSpinning(true)
+        delay(150)
+        assertEquals(1, runs.get())
+        skipped.addAndGet(61_000)
+        controller.setSpinning(false)
+        eventually("the periodic sync") { it.waiting == 0L && runs.get() == 2 }
+    }
+
+    @Test
+    fun `out of sight it only syncs by itself while auto spin runs`() = runBlocking<Unit> {
+        config.value = on
+        controller.start()
+        eventually("the first sync") { it.lastSyncMs != null && !it.syncing }
+        skipped.addAndGet(60 * 60_000)
+        delay(100)
+        assertEquals(1, runs.get())
+        controller.setSpinning(true)
+        eventually("the sync while spinning") { runs.get() == 2 && !it.syncing }
+        spin(1)
+        controller.setSpinning(false)
+        withTimeout(5_000) { while (jobs.get() == 0) delay(5) }
+    }
+
+    @Test
+    fun `a failure is quiet, backs off, and yields to a tap or a returning network`() = runBlocking<Unit> {
+        work = { throw BridgeException(BridgeProblem.AWAY, "gone") }
+        config.value = on
+        controller.start()
+        controller.setVisible(true)
+        eventually("the failure") { it.problem == BridgeProblem.AWAY && !it.syncing }
+        assertTrue(controller.state.value.retryAtMs!! > System.currentTimeMillis() + 50_000)
+        controller.setVisible(true)
+        spin(1)
+        delay(200)
+        assertEquals(1, runs.get())
+        controller.syncNow()
+        eventually("the tap") { runs.get() == 2 && !it.syncing }
+        work = { sendEverything() }
+        controller.networkReturned()
+        eventually("the recovery") { it.problem == null && it.waiting == 0L }
+        assertNull(controller.state.value.retryAtMs)
+    }
+
+    @Test
+    fun `a pause the server asked for holds even for a tap`() = runBlocking<Unit> {
+        work = { throw BridgeException(BridgeProblem.BUSY, "later", retryAfterMs = 600_000) }
+        config.value = on
+        controller.start()
+        eventually("the pause") { it.problem == BridgeProblem.BUSY && !it.syncing }
+        controller.syncNow()
+        controller.networkReturned()
+        delay(200)
+        assertEquals(1, runs.get())
+        work = {}
+        skipped.addAndGet(600_001)
+        controller.syncNow()
+        eventually("the sync after the pause") { it.problem == null && it.lastSyncMs != null }
+    }
+
+    @Test
+    fun `offline it waits without counting failures`() = runBlocking<Unit> {
+        online = false
+        config.value = on
+        controller.start()
+        eventually("noticing") { !it.online }
+        assertEquals(0, opened.size)
+        assertNull(controller.state.value.problem)
+        online = true
+        controller.networkReturned()
+        eventually("the sync") { it.online && it.lastSyncMs != null }
+    }
+
+    @Test
+    fun `turning it off stops a running sync, and another server starts afresh`() = runBlocking<Unit> {
+        work = { awaitCancellation() }
+        config.value = on
+        controller.start()
+        eventually("the start") { it.syncing && runs.get() == 1 }
+        config.value = ShareConfig()
+        eventually("the stop") { !it.syncing }
+        work = {}
+        config.value = on.copy(server = "https://mine.example")
+        eventually("the other server") { it.address == "https://mine.example" && it.lastSyncMs != null }
+        assertEquals("https://mine.example" to false, opened.last())
+        controller.findServer()
+        eventually("the lookup") { opened.last() == "https://mine.example" to true }
+    }
+
+    @Test
+    fun `leaving the app hands unsent spins to the system, which finishes them`() = runBlocking<Unit> {
+        work = { throw BridgeException(BridgeProblem.AWAY, "gone") }
+        config.value = on
+        spin(1)
+        controller.start()
+        eventually("the failure") { it.problem != null && !it.syncing }
+        controller.setVisible(false)
+        withTimeout(5_000) { while (jobs.get() == 0) delay(5) }
+        assertFalse(controller.finishSending())
+        work = { sendEverything() }
+        skipped.addAndGet(3 * 60_000)
+        assertTrue(controller.finishSending())
+        assertEquals(0L, ledger.unsentCount())
+        val before = runs.get()
+        assertTrue(controller.finishSending())
+        assertEquals(before, runs.get())
+    }
+
+    @Test
+    fun `unexpected errors are survived like any other`() = runBlocking<Unit> {
+        work = { error("surprise") }
+        config.value = on
+        controller.start()
+        eventually("the failure") { it.problem == BridgeProblem.FAILED && !it.syncing }
+        work = {}
+        controller.syncNow()
+        eventually("the recovery") { it.problem == null && it.lastSyncMs != null }
+    }
+}
+
+==> app/src/test/java/com/github/kusl/myslots/share/ShareSyncTest.kt <==
+package com.github.kusl.myslots.share
+
+import com.github.kusl.myslots.core.BridgeClient
+import com.github.kusl.myslots.core.BridgeException
+import com.github.kusl.myslots.core.BridgeProblem
+import com.github.kusl.myslots.core.BridgeProtocol
+import com.github.kusl.myslots.core.ExportCodec
+import com.github.kusl.myslots.core.Spin
+import com.github.kusl.myslots.core.SpinId
+import com.github.kusl.myslots.core.SpinTable
+import com.github.kusl.myslots.core.TestSpins
+import com.github.kusl.myslots.core.TestSpins.T0
+import com.github.kusl.myslots.core.TestSpins.spin
+import java.net.SocketTimeoutException
+import java.net.URI
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class ShareSyncTest {
+    private val bridge = FakeBridge()
+    private var now = T0 + 365L * 24 * 60 * 60_000
+
+    private suspend fun sync(ledger: ShareLedger, limits: ShareSync.Limits = ShareSync.Limits(), address: String = "https://one.example"): ShareOutcome {
+        val client = BridgeClient(URI(address), bridge)
+        return ShareSync(ledger, limits) { now }.run(Server(client, client.info()))
+    }
+
+    private suspend fun problem(ledger: ShareLedger): BridgeProblem {
+        try {
+            sync(ledger)
+        } catch (e: BridgeException) {
+            return e.problem
+        }
+        throw AssertionError("Expected a failure")
+    }
+
+    private fun ids(spins: List<Spin>) = spins.map { it.id }.toSet()
+
+    @Test
+    fun `two phones that never meet see each other's spins and their own`() = runBlocking<Unit> {
+        val hers = TestSpins.many(300, seed = 1)
+        val his = TestSpins.many(200, seed = 2)
+        val a = MemoryLedger(hers)
+        val b = MemoryLedger(his)
+        assertEquals(ShareOutcome(sent = 300, received = 300), sync(a))
+        assertEquals(ShareOutcome(sent = 200, received = 500), sync(b))
+        assertEquals(ShareOutcome(sent = 0, received = 200), sync(a))
+        assertEquals(500L to 500L, a.seen to b.seen)
+        assertEquals(a.totals, b.totals)
+        assertEquals((hers + his).filter { it.outcome.isWin }.toSet(), a.wins)
+        assertEquals(ids(hers + his), bridge.spins().toSet())
+        assertEquals(500, bridge.spins().size)
+    }
+
+    @Test
+    fun `with nothing new a sync is one small request`() = runBlocking<Unit> {
+        val a = MemoryLedger(TestSpins.many(10))
+        sync(a)
+        bridge.requests.clear()
+        assertEquals(ShareOutcome(), sync(a))
+        assertEquals(listOf("GET /bridge/v1"), bridge.requests)
+    }
+
+    @Test
+    fun `new spins are sent once, in one record per sync`() = runBlocking<Unit> {
+        val spins = TestSpins.many(60)
+        val a = MemoryLedger(spins.take(20))
+        sync(a)
+        spins.drop(20).forEach(a::record)
+        sync(a)
+        sync(a)
+        assertEquals(2, bridge.records.size)
+        assertEquals(60, bridge.spins().size)
+        assertEquals(60L, a.seen)
+    }
+
+    @Test
+    fun `a long history goes out in bounded records and requests`() = runBlocking<Unit> {
+        val a = MemoryLedger(TestSpins.many(12_345))
+        sync(a, ShareSync.Limits(spinsPerRecord = 1_000, recordsPerPush = 5))
+        assertEquals(13, bridge.records.size)
+        assertEquals(3, bridge.count("POST"))
+        assertEquals(12_345L, a.seen)
+        assertEquals(0L, a.unsentCount())
+    }
+
+    @Test
+    fun `a full record of spins with the longest possible gaps fits the channel`() {
+        val spins = List(5_000) { Spin(SpinId.of((it + 1) * ((1L shl 48) / 5_001), 0xFFF, (it * 7_919L * 1_000_003L) and SpinId.RAND_B_MASK), true) }
+        assertTrue(ExportCodec.pack(SpinTable.of(spins)).size <= 16 + 17 * 5_000)
+        assertTrue(16 + 17 * 5_000 < 128 * 1024)
+    }
+
+    @Test
+    fun `smaller limits of a server are respected`() = runBlocking<Unit> {
+        bridge.maxRecordBytes = 1_024
+        bridge.maxPushRecords = 3
+        bridge.maxPullRecords = 7
+        bridge.maxRequestBytes = 64 * 1024
+        val a = MemoryLedger(TestSpins.many(1_000))
+        sync(a)
+        assertTrue(bridge.records.all { it.data.size <= 1_024 })
+        assertEquals(1_000L, a.seen)
+        assertTrue(bridge.requests.filter { "limit=" in it }.all { it.substringAfter("limit=").substringBefore('&').toInt() <= 7 })
+    }
+
+    @Test
+    fun `many small records are read in growing pages, large ones in shrinking pages`() = runBlocking<Unit> {
+        TestSpins.many(1_000).forEach { bridge.add(TestSpins.table(it)) }
+        val a = MemoryLedger()
+        sync(a)
+        assertEquals(1_000L, a.seen)
+        assertEquals(listOf("50", "100", "200", "400", "500"), bridge.requests.filter { "limit=" in it }.map { it.substringAfter("limit=").substringBefore('&') })
+        bridge.restart()
+        bridge.requests.clear()
+        TestSpins.many(300_000).chunked(5_000).forEach { bridge.add(SpinTable.of(it)) }
+        sync(a)
+        assertEquals(300_000L, a.seen)
+        assertTrue(bridge.count("GET") < 15)
+    }
+
+    @Test
+    fun `garbage from strangers is passed over and the good records are kept`() = runBlocking<Unit> {
+        val good = TestSpins.many(30, seed = 5)
+        val packed = ExportCodec.pack(SpinTable.of(good.take(10)))
+        bridge.add("hello".encodeToByteArray())
+        bridge.add(ByteArray(0))
+        bridge.add(SpinTable.of(good.take(10)))
+        bridge.add(packed, id = "ab".repeat(32))
+        bridge.add(packed.copyOf(packed.size - 1))
+        bridge.add(packed.copyOf().also { it[2] = 2 })
+        bridge.add(ExportCodec.pack(SpinTable.EMPTY))
+        bridge.add(ByteArray(300_000) { 7 })
+        bridge.add(SpinTable.of(good.drop(10)))
+        val a = MemoryLedger()
+        sync(a)
+        assertEquals(30L, a.seen)
+        assertEquals(bridge.lastSeq.toString(), a.mark()!!.cursor.substringAfter('.'))
+        assertEquals(ShareOutcome(), sync(a))
+    }
+
+    @Test
+    fun `spins dated in the future are ignored`() = runBlocking<Unit> {
+        bridge.add(TestSpins.table(spin(1, "77777"), Spin(SpinId.of(now + 2 * 24 * 60 * 60_000L, 0, 0), false)))
+        val a = MemoryLedger()
+        sync(a)
+        assertEquals(listOf("77777"), a.wins.map { it.reels.text })
+        assertEquals(1L, a.seen)
+    }
+
+    @Test
+    fun `a new address with the same channel life does not start over`() = runBlocking<Unit> {
+        val a = MemoryLedger(TestSpins.many(10))
+        sync(a)
+        bridge.requests.clear()
+        sync(a, address = "https://two.example")
+        assertEquals(listOf("GET /bridge/v1"), bridge.requests)
+    }
+
+    @Test
+    fun `after the server starts over everyone sends what it lacks and nothing is counted twice`() = runBlocking<Unit> {
+        val hers = TestSpins.many(100, seed = 1)
+        val his = TestSpins.many(100, seed = 2)
+        val a = MemoryLedger(hers)
+        val b = MemoryLedger(his)
+        sync(a)
+        sync(b)
+        sync(a)
+        bridge.restart()
+        bridge.add(SpinTable.of(hers.take(40)))
+        assertEquals(60, sync(a).sent)
+        assertEquals(100, sync(b).sent)
+        sync(a)
+        assertEquals(200, bridge.spins().size)
+        assertEquals(200L to 200L, a.seen to b.seen)
+        assertEquals(Restart.EVERYTHING, a.pages.last { it.restart != Restart.NONE }.restart)
+    }
+
+    @Test
+    fun `a channel that starts over in the middle of a push is pulled again and then completed`() = runBlocking<Unit> {
+        val a = MemoryLedger(TestSpins.many(50))
+        var restarted = false
+        bridge.before = {
+            if (it.method == "POST" && !restarted) {
+                restarted = true
+                bridge.restart()
+            }
+            null
+        }
+        sync(a)
+        assertEquals(50, bridge.spins().size)
+        assertEquals(50L, a.seen)
+        assertEquals(0L, a.unsentCount())
+    }
+
+    @Test
+    fun `once a month the channel is read again without counting twice or sending again`() = runBlocking<Unit> {
+        val a = MemoryLedger(TestSpins.many(100))
+        sync(a)
+        now += ShareSync.START_OVER_MS + 1
+        assertEquals(ShareOutcome(sent = 0, received = 100), sync(a))
+        assertEquals(100L, a.seen)
+        assertEquals(1, bridge.count("POST"))
+        assertEquals(Restart.WORLD, a.pages.last().restart)
+        bridge.requests.clear()
+        sync(a)
+        assertEquals(1, bridge.requests.size)
+    }
+
+    @Test
+    fun `an answer lost after the server stored the push does not send the spins twice`() = runBlocking<Unit> {
+        val a = MemoryLedger(TestSpins.many(80))
+        var cut = false
+        val flaky = BridgeClient(URI("https://one.example")) { request ->
+            val answer = bridge.send(request)
+            if (request.method == "POST" && !cut) {
+                cut = true
+                throw SocketTimeoutException("Read timed out")
+            }
+            answer
+        }
+        try {
+            ShareSync(a) { now }.run(Server(flaky, flaky.info()))
+            fail("Expected the timeout")
+        } catch (e: BridgeException) {
+            assertEquals(BridgeProblem.AWAY, e.problem)
+        }
+        assertEquals(80L, a.unsentCount())
+        assertEquals(ShareOutcome(sent = 0, received = 80), sync(a))
+        assertEquals(80, bridge.spins().size)
+        assertEquals(0L, a.unsentCount())
+    }
+
+    @Test
+    fun `being killed before a page is saved loses and doubles nothing`() = runBlocking<Unit> {
+        TestSpins.many(300).chunked(10).forEach { bridge.add(SpinTable.of(it)) }
+        val a = MemoryLedger()
+        var stores = 0
+        a.onStore = { if (++stores == 2) error("killed") }
+        bridge.maxPullRecords = 5
+        try {
+            sync(a)
+            fail("Expected the kill")
+        } catch (_: IllegalStateException) {
+        }
+        assertEquals(50L, a.seen)
+        sync(a)
+        assertEquals(300L, a.seen)
+    }
+
+    @Test
+    fun `spins the server refuses for good are not offered again`() = runBlocking<Unit> {
+        val spins = TestSpins.many(20)
+        bridge.removed += BridgeProtocol.idOf(ExportCodec.pack(SpinTable.of(spins)))
+        val a = MemoryLedger(spins)
+        sync(a)
+        sync(a)
+        assertEquals(0, bridge.records.size)
+        assertEquals(1, bridge.count("POST"))
+    }
+
+    @Test
+    fun `a server without a channel for spins says so and keeps everything unsent`() = runBlocking<Unit> {
+        bridge.open = false
+        val a = MemoryLedger(TestSpins.many(5))
+        assertEquals(BridgeProblem.CHANNEL_CLOSED, problem(a))
+        assertEquals(5L, a.unsentCount())
+        bridge.open = true
+        assertEquals(5, sync(a).sent)
+    }
+
+    @Test
+    fun `short pauses are waited out, long ones end the sync`() = runBlocking<Unit> {
+        val a = MemoryLedger(TestSpins.many(5))
+        var pauses = 2
+        bridge.before = { if (it.url.path.endsWith("records") && pauses-- > 0) FakeBridge.html(429, mapOf("retry-after" to "0")) else null }
+        assertEquals(5, sync(a).sent)
+        a.record(spin(1, "AAAAA"))
+        bridge.before = { if (it.method == "POST") FakeBridge.html(429, mapOf("retry-after" to "600")) else null }
+        assertEquals(BridgeProblem.BUSY, problem(a))
+        assertEquals(1L, a.unsentCount())
+    }
+
+    @Test
+    fun `a server that acknowledges nothing or never moves on is not trusted`() = runBlocking<Unit> {
+        val a = MemoryLedger(TestSpins.many(5))
+        bridge.before = { if (it.method == "POST") FakeBridge.json(200, """{"epoch":"${bridge.epoch}","results":[]}""") else null }
+        assertEquals(BridgeProblem.NOT_A_BRIDGE, problem(a))
+        assertEquals(5L, a.unsentCount())
+        bridge.before = { if ("limit=" in it.url.toString()) FakeBridge.json(200, """{"epoch":"e","records":[],"cursor":"same","more":true}""") else null }
+        assertEquals(BridgeProblem.NOT_A_BRIDGE, problem(MemoryLedger()))
+        bridge.before = { if (it.method == "POST") FakeBridge.html(200) else null }
+        assertEquals(BridgeProblem.NOT_A_BRIDGE, problem(MemoryLedger(TestSpins.many(1))))
+    }
+}
+
 ==> app/src/test/java/com/github/kusl/myslots/ui/ScreensTest.kt <==
 package com.github.kusl.myslots.ui
 
@@ -7873,6 +11313,173 @@ class ScreensTest {
         }
         compose.onNodeWithText("Turbo").performScrollTo().performClick()
         assertEquals(SpinSpeed.TURBO, settings.speed)
+    }
+}
+
+==> app/src/test/java/com/github/kusl/myslots/ui/ShareScreensTest.kt <==
+package com.github.kusl.myslots.ui
+
+import android.app.Application
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import com.github.kusl.myslots.core.BridgeProblem
+import com.github.kusl.myslots.core.SharedSpin
+import com.github.kusl.myslots.core.Spin
+import com.github.kusl.myslots.core.SpinStats
+import com.github.kusl.myslots.core.SpinStatsBuilder
+import com.github.kusl.myslots.core.TestSpins.T0
+import com.github.kusl.myslots.core.TestSpins.spin
+import com.github.kusl.myslots.core.TestSpins.table
+import com.github.kusl.myslots.core.World
+import com.github.kusl.myslots.data.Settings
+import com.github.kusl.myslots.share.ShareState
+import com.github.kusl.myslots.ui.detail.SpinDetail
+import com.github.kusl.myslots.ui.settings.SHARE_NOTICE
+import com.github.kusl.myslots.ui.settings.ServerDialog
+import com.github.kusl.myslots.ui.settings.ShareCard
+import com.github.kusl.myslots.ui.settings.ShareDialog
+import com.github.kusl.myslots.ui.settings.shareLine
+import com.github.kusl.myslots.ui.stats.EveryoneContent
+import com.github.kusl.myslots.ui.stats.WhoseStats
+import com.github.kusl.myslots.ui.theme.MySlotsTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [35])
+class ShareScreensTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val on = Settings(shareSpins = true)
+
+    @Composable
+    private fun Scrolling(content: @Composable () -> Unit) {
+        MySlotsTheme { Column(Modifier.verticalScroll(rememberScrollState())) { content() } }
+    }
+
+    @Test
+    fun `the status line is calm and says what happens next`() {
+        val at = Format.shortTime(T0)
+        val synced = ShareState(lastSyncMs = T0)
+        assertEquals("Sharing is off: nothing is sent or fetched.", shareLine(false, ShareState(waiting = 5)))
+        assertEquals("Looking for the server…", shareLine(true, ShareState()))
+        assertEquals("Everything is shared. Last synced $at.", shareLine(true, synced))
+        assertEquals("1 spin is waiting to be sent. Last synced $at.", shareLine(true, synced.copy(waiting = 1)))
+        assertEquals("Syncing… 2 spins are waiting to be sent.", shareLine(true, synced.copy(syncing = true, waiting = 2, problem = BridgeProblem.AWAY)))
+        assertEquals("No network. Sharing continues when it's back.", shareLine(true, synced.copy(online = false)))
+        assertEquals("The server can't be reached right now. Next try $at.", shareLine(true, synced.copy(problem = BridgeProblem.AWAY, retryAtMs = T0)))
+    }
+
+    @Test
+    fun `the card shows the server and its actions`() {
+        val calls = ArrayList<String>()
+        val state = ShareState(address = "https://a-b.trycloudflare.com", lastSyncMs = T0)
+        compose.setContent {
+            Scrolling { ShareCard(on, state, { calls += "switch $it" }, { calls += "sync" }, { calls += "find" }, { calls += "choose" }) }
+        }
+        compose.onNodeWithText("Default server: https://a-b.trycloudflare.com").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Sync now").performScrollTo().performClick()
+        compose.onNodeWithText("Find the server again").performScrollTo().performClick()
+        compose.onNodeWithText("Choose a server").performScrollTo().performClick()
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        assertEquals(listOf("sync", "find", "choose", "switch false"), calls)
+    }
+
+    @Test
+    fun `while off or with a chosen server, only what makes sense is offered`() {
+        val settings = mutableStateOf(Settings())
+        val state = mutableStateOf(ShareState())
+        compose.setContent { Scrolling { ShareCard(settings.value, state.value, {}, {}, {}, {}) } }
+        compose.onNodeWithText("Default server, found through github.com/kusl/myblazorplayground").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Sync now").assertDoesNotExist()
+        settings.value = on.copy(shareServer = "https://mine.example")
+        state.value = ShareState(syncing = true)
+        compose.onNodeWithText("Your server: https://mine.example").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Find the server again").assertDoesNotExist()
+        compose.onNodeWithText("Sync now").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the notice names what is published and that it can't be undone`() {
+        var accepted = false
+        compose.setContent { MySlotsTheme { ShareDialog(onAccept = { accepted = true }, onDecline = {}) } }
+        compose.onNodeWithText(SHARE_NOTICE).assertExists()
+        for (part in listOf("imported ones included", "anyone can read it", "to the millisecond", "when you play", "internet address", "can't be taken back", "mobile data", "while the app is closed")) {
+            assertTrue(part, part in SHARE_NOTICE)
+        }
+        assertEquals(false, accepted)
+        compose.onNodeWithText("Share them").performClick()
+        assertTrue(accepted)
+    }
+
+    @Test
+    fun `a chosen address is checked before it is used`() {
+        var saved: String? = null
+        compose.setContent { MySlotsTheme { ServerDialog(current = "", onSave = { saved = it }, onDismiss = {}) } }
+        compose.onNodeWithText("Use the default").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextReplacement("http://slots.example")
+        compose.onNodeWithText("Use this server").performClick()
+        compose.onNodeWithText("The address must start with https://.").assertExists()
+        assertNull(saved)
+        compose.onNode(hasSetTextAction()).performTextReplacement(" Slots.Example/ ")
+        compose.onNodeWithText("Use this server").performClick()
+        assertEquals("https://slots.example", saved)
+    }
+
+    @Test
+    fun `everyone's page invites before sharing and shows nothing else`() {
+        var asked = 0
+        compose.setContent { MySlotsTheme { EveryoneContent(World(SpinStats()), on = false, ShareState(), onShare = { asked++ }, onOpenSpin = {}) } }
+        compose.onNodeWithText("Share my spins").performScrollTo().performClick()
+        assertEquals(1, asked)
+        compose.onNodeWithText("SEEN AND EXPECTED").assertDoesNotExist()
+    }
+
+    @Test
+    fun `everyone's page shows the totals and opens a winner`() {
+        val jackpot = spin(1, "QQQQ7")
+        val win = spin(2, "K1KJK", auto = true)
+        val world = World(SpinStatsBuilder.of(table(jackpot, win, spin(3, "ABCED"))), listOf(SharedSpin(jackpot, mine = false)), listOf(SharedSpin(win, mine = true)))
+        var opened: Spin? = null
+        var everyone = true
+        compose.setContent {
+            MySlotsTheme {
+                EveryoneContent(world, on = true, ShareState(lastSyncMs = T0), onShare = {}, onOpenSpin = { opened = it }) { WhoseStats(everyone = true) { everyone = it } }
+            }
+        }
+        compose.onNodeWithText("2 by hand · 1 auto").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("${Format.shortTime(win.atMillis)} · you").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(Format.shortTime(jackpot.atMillis)).performScrollTo().performClick()
+        assertEquals(jackpot, opened)
+        compose.onNodeWithText("You").performScrollTo().performClick()
+        assertEquals(false, everyone)
+    }
+
+    @Test
+    fun `someone else's spin says so`() {
+        compose.setContent { MySlotsTheme { SpinDetail(spin(1, "QQQQ7", auto = true), mine = false) } }
+        compose.onNodeWithText("Another player's auto spin").performScrollTo().assertIsDisplayed()
     }
 }
 
@@ -8094,7 +11701,7 @@ agp = "9.5.3"
 kotlin = "2.5.0"
 # Compose 1.13 / Material 3 1.5. Needs compileSdk 37.1 (see app/build.gradle.kts).
 composeBom = "2026.12.00"
-activity = "1.13.0"
+activity = "1.13.1"
 core = "1.20.0"
 lifecycle = "2.11.1"
 datastore = "1.3.0"
