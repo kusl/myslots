@@ -1,4 +1,6 @@
-kushal@fedora:~/src/kotlin/myslots$ cd ~/src/kotlin/myslots/; time bash export.sh; time git remote show; time git remote show origin; time ./gradlew testDebugUnitTest; time ./gradlew clean; time ./gradlew build; time ./gradlew buildDependents; time ./gradlew buildNeeded; time ./gradlew check; df -h; free -h; du -sh .;
+cd ~/src/kotlin/myslots/; time bash export.sh; time git remote show; time git remote show origin; time ./gradlew testDebugUnitTest; time ./gradlew clean; time ./gradlew build; time ./gradlew buildDependents; time ./gradlew buildNeeded; time ./gradlew check; df -h; free -h; du -sh .;
+
+kushal@fedora:~/src/kotlin/myweather$ cd ~/src/kotlin/myslots/; time bash export.sh; time git remote show; time git remote show origin; time ./gradlew testDebugUnitTest; time ./gradlew clean; time ./gradlew build; time ./gradlew buildDependents; time ./gradlew buildNeeded; time ./gradlew check; df -h; free -h; du -sh .;
 Wrote /home/kushal/src/kotlin/myslots/docs/llm/dump.txt: 518865 bytes, ~129716 tokens
   git-tracked files in tree: 119
   exported text files: 107, content files (tree only): 0, path only: 1
@@ -14,14 +16,14 @@ Wrote /home/kushal/src/kotlin/myslots/docs/llm/dump.txt: 518865 bytes, ~129716 t
        10919  app/src/main/java/com/github/kusl/myslots/ui/machine/Celebration.kt
        10648  app/src/main/java/com/github/kusl/myslots/ui/detail/SpinDetailScreen.kt
 
-real	0m0.568s
-user	0m0.240s
-sys	0m0.330s
+real	0m0.538s
+user	0m0.242s
+sys	0m0.318s
 origin
 
 real	0m0.003s
-user	0m0.002s
-sys	0m0.000s
+user	0m0.000s
+sys	0m0.003s
 * remote origin
   Fetch URL: git@github.com:kusl/myslots.git
   Push  URL: git@github.com:kusl/myslots.git
@@ -35,68 +37,50 @@ sys	0m0.000s
     main merges with remote main
   Local refs configured for 'git push':
     app  pushes to app  (up to date)
-    main pushes to main (fast-forwardable)
+    main pushes to main (up to date)
 
-real	0m0.510s
-user	0m0.009s
-sys	0m0.007s
-Calculating task graph as configuration cache cannot be reused because file 'gradle/libs.versions.toml' has changed.
+real	0m0.485s
+user	0m0.007s
+sys	0m0.006s
+Starting a Gradle Daemon, 1 busy and 1 incompatible Daemons could not be reused, use --status for details
+Reusing configuration cache.
 
-> Task :app:compileDebugKotlin
-w: file:///home/kushal/src/kotlin/myslots/app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt:98:13 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.
-w: file:///home/kushal/src/kotlin/myslots/app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt:98:13 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.
+BUILD SUCCESSFUL in 4s
+33 actionable tasks: 33 up-to-date
+Configuration cache entry reused.
 
-> Task :app:compileDebugUnitTestKotlin
-w: file:///home/kushal/src/kotlin/myslots/app/src/test/java/com/github/kusl/myslots/ui/ScreensTest.kt:49:19 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
-WARNING: A restricted method in java.lang.System has been called
-WARNING: java.lang.System::load has been called by org.robolectric.nativeruntime.DefaultNativeRuntimeLoader in an unnamed module
-WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
-WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+real    0m5.025s
+user    0m1.285s
+sys     0m0.165s
+Reusing configuration cache.
 
-
-[Incubating] Problems report is available at: file:///home/kushal/src/kotlin/myslots/build/reports/problems/problems-report.html
-
-BUILD SUCCESSFUL in 19s
-33 actionable tasks: 15 executed, 18 up-to-date
-Configuration cache entry stored.
-
-real    0m19.360s
-user    0m1.133s
-sys     0m0.174s
-Calculating task graph as configuration cache cannot be reused because file 'gradle/libs.versions.toml' has changed.
-
-BUILD SUCCESSFUL in 658ms
+BUILD SUCCESSFUL in 596ms
 1 actionable task: 1 executed
-Configuration cache entry stored.
+Configuration cache entry reused.
 
-real    0m0.709s
-user    0m0.885s
-sys	0m0.124s
-Calculating task graph as configuration cache cannot be reused because file 'gradle/libs.versions.toml' has changed.
-
-> Task :app:stripDebugDebugSymbols
-Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so. Run with --info option to learn more.
+real    0m0.653s
+user    0m0.945s
+sys	0m0.099s
+Reusing configuration cache.
 
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so. Run with --info option to learn more.
 
-> Task :app:compileReleaseKotlin
-w: file:///home/kushal/src/kotlin/myslots/app/src/main/java/com/github/kusl/myslots/ui/settings/SettingsScreen.kt:98:13 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so. Run with --info option to learn more.
 
 > Task :app:lintReportDebug
 Wrote HTML report to file:///home/kushal/src/kotlin/myslots/app/build/reports/lint-results-debug.html
 Wrote SARIF report to file:///home/kushal/src/kotlin/myslots/app/build/reports/lint-results-debug.sarif
 
-[Incubating] Problems report is available at: file:///home/kushal/src/kotlin/myslots/build/reports/problems/problems-report.html
+BUILD SUCCESSFUL in 3s
+108 actionable tasks: 45 executed, 61 from cache, 2 up-to-date
+Configuration cache entry reused.
 
-BUILD SUCCESSFUL in 1m 2s
-108 actionable tasks: 65 executed, 41 from cache, 2 up-to-date
-Configuration cache entry stored.
-
-real    1m3.284s
-user    0m1.219s
-sys     0m0.163s
-Calculating task graph as configuration cache cannot be reused because file 'gradle/libs.versions.toml' has changed.
+real    0m3.217s
+user    0m1.028s
+sys     0m0.124s
+Reusing configuration cache.
 
 [Incubating] Problems report is available at: file:///home/kushal/src/kotlin/myslots/build/reports/problems/problems-report.html
 
@@ -106,14 +90,14 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 4s
+BUILD SUCCESSFUL in 600ms
 109 actionable tasks: 3 executed, 106 up-to-date
-Configuration cache entry stored.
+Configuration cache entry reused.
 
-real    0m5.016s
-user    0m0.993s
-sys     0m0.141s
-Calculating task graph as configuration cache cannot be reused because file 'gradle/libs.versions.toml' has changed.
+real    0m0.655s
+user    0m0.942s
+sys     0m0.114s
+Reusing configuration cache.
 
 [Incubating] Problems report is available at: file:///home/kushal/src/kotlin/myslots/build/reports/problems/problems-report.html
 
@@ -123,38 +107,38 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 2s
+BUILD SUCCESSFUL in 542ms
 109 actionable tasks: 3 executed, 106 up-to-date
-Configuration cache entry stored.
+Configuration cache entry reused.
 
-real    0m3.103s
-user    0m0.989s
-sys     0m0.126s
-Calculating task graph as configuration cache cannot be reused because file 'gradle/libs.versions.toml' has changed.
+real    0m0.920s
+user    0m0.934s
+sys	0m0.117s
+Reusing configuration cache.
 
-BUILD SUCCESSFUL in 2s
+BUILD SUCCESSFUL in 508ms
 43 actionable tasks: 1 executed, 42 up-to-date
-Configuration cache entry stored.
+Configuration cache entry reused.
 
-real    0m2.314s
-user    0m0.936s
-sys     0m0.112s
+real    0m0.563s
+user    0m0.930s
+sys	0m0.116s
 Filesystem      Size  Used Avail Use% Mounted on
-/dev/nvme0n1p3  952G  538G  409G  57% /
+/dev/nvme0n1p3  952G  539G  408G  57% /
 devtmpfs        4.0M     0  4.0M   0% /dev
-tmpfs           7.5G   60M  7.4G   1% /dev/shm
-efivarfs        148K  137K  6.3K  96% /sys/firmware/efi/efivars
+tmpfs           7.5G   18M  7.5G   1% /dev/shm
+efivarfs        148K   74K   70K  52% /sys/firmware/efi/efivars
 tmpfs           3.0G  2.8M  3.0G   1% /run
 none            1.0M     0  1.0M   0% /run/credentials/systemd-journald.service
 none            1.0M     0  1.0M   0% /run/credentials/systemd-resolved.service
-tmpfs           7.5G  195M  7.3G   3% /tmp
-/dev/nvme0n1p3  952G  538G  409G  57% /home
+tmpfs           7.5G  2.8M  7.5G   1% /tmp
+/dev/nvme0n1p3  952G  539G  408G  57% /home
 /dev/nvme0n1p2  2.0G  669M  1.2G  37% /boot
 /dev/nvme0n1p1  599M   21M  579M   4% /boot/efi
 tmpfs           1.0M     0  1.0M   0% /run/stratisd/ns_mounts
-tmpfs           1.5G   47M  1.5G   4% /run/user/1000
+tmpfs           1.5G  156K  1.5G   1% /run/user/1000
                total        used        free      shared  buff/cache   available
-Mem:            14Gi        12Gi       334Mi        70Mi       2.1Gi       2.0Gi
-Swap:          8.0Gi       2.9Gi       5.1Gi
-201M	.
+Mem:            14Gi       6.6Gi       1.7Gi        26Mi       6.9Gi       8.3Gi
+Swap:          8.0Gi        52Ki       8.0Gi
+199M	.
 kushal@fedora:~/src/kotlin/myslots$ 
